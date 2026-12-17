@@ -62,3 +62,4 @@ body[data-role="member"] #v-upload .drop{display:none}
 .mbgrid input,.mbgrid select,.mbgrid textarea{padding:8px;border-radius:7px;border:1px solid var(--line);background:var(--panel);color:var(--fg);font:inherit;min-height:38px}
 .c-basic .mbgrid label:last-child{grid-column:span 2}
 @media (max-width:560px){.c-basic .mbgrid label:last-child{grid-column:auto}}
+.docnum{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:600;letter-spacing:.04em;background:var(--accent-soft);padding:2px 8px;border-radius:6px}

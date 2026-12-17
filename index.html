@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
 <style>:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}*,*::before,*::after{box-sizing:inherit}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
 <link rel="stylesheet" href="css/app.css?v=1">
-<link rel="stylesheet" href="css/shell.css?v=3">
+<link rel="stylesheet" href="css/shell.css?v=4">
 </head>
 <body>
 <main id="gate" class="gate">
@@ -153,7 +153,7 @@
   <section id="v-docs" class="grid" style="gap:16px" hidden>
     <div class="panel grid" style="gap:10px">
       <div class="row" style="justify-content:space-between;align-items:end">
-        <div><h2>Documents</h2><p class="muted small" style="margin:4px 0 0;max-width:75ch">IDs, licences, insurance, certificates and property papers, each with its scans and expiry date. Enter only the last 4 digits of any card or account number. Never enter a full card number, CVV or PIN.</p></div>
+        <div><h2>Documents</h2><p class="muted small" style="margin:4px 0 0;max-width:75ch">IDs, licences, insurance, certificates and property papers, each with its scans and expiry date. Store the full number for IDs like passport, Aadhaar or PAN. For bank accounts and credit cards, only the last 4 digits are kept. Never enter a CVV or PIN.</p></div>
         <div class="row" style="gap:8px"><label class="f" for="dc-who">Person <select id="dc-who" class="mf-who"></select></label><label class="f" for="dc-q">Search <input type="search" id="dc-q" placeholder="e.g. passport"></label><button type="button" id="dc-new">+ Add document</button></div>
         <div id="dc-catf" class="row small muted" style="gap:8px;align-items:center" hidden></div>
       </div>
@@ -164,7 +164,7 @@
           <label class="f">Document type <select id="dc-type"></select></label>
           <label class="f">Title (optional) <input type="text" id="dc-title" style="width:180px"></label>
           <label class="f">Name on document <input type="text" id="dc-name" style="width:180px"></label>
-          <label class="f">Last 4 digits <input type="text" id="dc-last4" inputmode="numeric" maxlength="4" pattern="[0-9A-Za-z]{0,4}" style="width:70px"></label>
+          <label class="f" id="dc-num-l">Document number <input type="text" id="dc-num" autocomplete="off" maxlength="40" placeholder="e.g. Z1234567" style="width:180px"></label><label class="f" id="dc-last4-l" hidden>Last 4 digits <input type="text" id="dc-last4" inputmode="numeric" maxlength="4" pattern="[0-9A-Za-z]{0,4}" style="width:70px"></label>
         </div>
         <div class="row" style="gap:8px;align-items:end">
           <label class="f">Issued on <input type="date" id="dc-issued"></label>
@@ -651,7 +651,7 @@
 </div>
 </div>
 <div id="authlost" class="authlost" hidden><span>Your sign-in has expired.</span><button type="button" id="reconnect">Reconnect</button></div>
-<script>window.MF_VER='7';</script>
+<script>window.MF_VER='8';</script>
 <script src="js/google.js?v=2"></script>
 <script src="js/store.js?v=1"></script>
 <script src="js/shell.js?v=2"></script>
