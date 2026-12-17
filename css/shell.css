@@ -31,3 +31,34 @@ body[data-role="member"] #v-upload .drop{display:none}
 @media (max-width:560px){.whobar{position:static;justify-content:flex-start;margin-bottom:6px}.top{padding-top:18px!important}}
 .mb-age{display:inline-block;padding:8px 2px;font-weight:600;min-width:70px}
 #mb-form textarea{font:inherit;padding:8px;border-radius:7px;border:1px solid var(--line);background:var(--panel);color:var(--fg);resize:vertical}
+/* family members */
+.mbform{display:grid;gap:12px;padding:16px;border-radius:var(--r);background:var(--bg);border:1px solid var(--line)}
+.mbset{margin:0;border:0;border-left:4px solid var(--sc);border-radius:10px;background:color-mix(in srgb,var(--sc) 8%,var(--panel));padding:10px 14px 14px;min-width:0}
+.mbset legend{float:left;width:100%;font-weight:600;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--sc);padding:0;margin-bottom:8px}
+.mbgrid{clear:both;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+.mbgrid.one{grid-template-columns:1fr}
+.mbgrid label.f{display:flex;flex-direction:column;gap:4px;min-width:0}
+.mbgrid input,.mbgrid select,.mbgrid textarea{width:100%!important;min-width:0}
+.c-basic{--sc:var(--accent)}.c-birth{--sc:var(--income)}.c-body{--sc:var(--sky)}.c-astro{--sc:var(--violet)}.c-about{--sc:var(--g8)}
+.mbwrap{border:1px solid var(--line);border-radius:var(--r)}
+.mbtable{border-collapse:separate;border-spacing:0;min-width:1250px}
+.mbtable th,.mbtable td{padding:10px 12px;vertical-align:top;border-bottom:1px solid var(--line)}
+.mbtable thead th{font-size:11px;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
+.mbtable tr.grp th{font-size:12px;border-bottom:0;padding-bottom:4px}
+.mbtable .g-birth{--gc:var(--income)}.mbtable .g-body{--gc:var(--sky)}.mbtable .g-astro{--gc:var(--violet)}.mbtable .g-about{--gc:var(--g8)}.mbtable .g-rec{--gc:var(--ok)}
+.mbtable thead th[class*="g-"]{background:color-mix(in srgb,var(--gc) 14%,var(--panel));color:var(--gc)}
+.mbtable tbody td[class*="g-"]{background:color-mix(in srgb,var(--gc) 5%,var(--panel))}
+.mbtable tbody tr:hover td{background:color-mix(in srgb,var(--mc) 10%,var(--panel))}
+.mbtable .stick{position:sticky;left:0;z-index:1;background:var(--panel);min-width:230px;max-width:280px;box-shadow:1px 0 0 var(--line)}
+.mbtable thead .stick{z-index:2;color:var(--fg)}
+.mbtable tbody td.stick{border-left:5px solid var(--mc)}
+.mbname{display:flex;gap:10px;align-items:flex-start}
+.avatar{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;color:#fff;background:var(--mc)}
+.pill.rel{background:color-mix(in srgb,var(--mc) 16%,var(--panel));color:var(--fg);border:1px solid color-mix(in srgb,var(--mc) 40%,transparent);padding:2px 10px;border-radius:999px;font-size:12px;white-space:nowrap}
+.pill.blood{background:var(--bad-soft);color:var(--bad);font-weight:700;padding:2px 10px;border-radius:999px;font-size:12px}
+.age{font-weight:600;white-space:nowrap}
+.wrapcell{min-width:170px;max-width:240px;white-space:normal}
+.mbtable a.count{display:inline-grid;place-items:center;min-width:28px;height:28px;border-radius:999px;background:var(--ok-soft);color:var(--ok);font-weight:600;text-decoration:none}
+.mbgrid input,.mbgrid select,.mbgrid textarea{padding:8px;border-radius:7px;border:1px solid var(--line);background:var(--panel);color:var(--fg);font:inherit;min-height:38px}
+.c-basic .mbgrid label:last-child{grid-column:span 2}
+@media (max-width:560px){.c-basic .mbgrid label:last-child{grid-column:auto}}
