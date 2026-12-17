@@ -65,6 +65,7 @@ const G={
     return call(UP+'/files?uploadType=multipart&fields=id,name,modifiedTime&supportsAllDrives=true',{method:'POST',headers:{'Content-Type':m.type},body:m.body});},
   async upload(blob,name,parent){const m=multipart({name,parents:[parent]},blob,blob.type||'application/octet-stream');
     return call(UP+'/files?uploadType=multipart&fields=id,name,mimeType,size,webViewLink&supportsAllDrives=true',{method:'POST',headers:{'Content-Type':m.type},body:m.body});},
+  async blob(id){const r=await call(API+'/files/'+encodeURIComponent(id)+'?alt=media&supportsAllDrives=true',null,true);return r.blob();},
   async trash(id){return call(API+'/files/'+encodeURIComponent(id)+'?supportsAllDrives=true',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({trashed:true})});},
   async share(id,email,role,message){return call(API+'/files/'+encodeURIComponent(id)+'/permissions?sendNotificationEmail=true&supportsAllDrives=true'+(message?'&emailMessage='+encodeURIComponent(message):''),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'user',role:role||'writer',emailAddress:email})});},
   async unshare(id,email){const r=await call(API+'/files/'+encodeURIComponent(id)+'/permissions?fields=permissions(id,emailAddress,role)&supportsAllDrives=true');const p=(r.permissions||[]).filter(x=>String(x.emailAddress||'').toLowerCase()===email.toLowerCase()&&x.role!=='owner');
