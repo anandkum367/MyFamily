@@ -29,3 +29,5 @@
 .ok-t{color:var(--ok)}
 body[data-role="member"] #v-upload .drop{display:none}
 @media (max-width:560px){.whobar{position:static;justify-content:flex-start;margin-bottom:6px}.top{padding-top:18px!important}}
+.mb-age{display:inline-block;padding:8px 2px;font-weight:600;min-width:70px}
+#mb-form textarea{font:inherit;padding:8px;border-radius:7px;border:1px solid var(--line);background:var(--panel);color:var(--fg);resize:vertical}
