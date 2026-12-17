@@ -7,7 +7,9 @@ const SCOPES='openid email profile https://www.googleapis.com/auth/drive.file';
 const API='https://www.googleapis.com/drive/v3';
 const UP='https://www.googleapis.com/upload/drive/v3';
 const FOLDER='application/vnd.google-apps.folder';
-let tokenClient=null,token=null,tokenExp=0,pending=null,me=null;
+let tokenClient=null,token=null,tokenExp=0,pending=null,me=null,needConsent=false;
+const DRIVE='https://www.googleapis.com/auth/drive.file';
+const SCOPE_MSG='MyFamily needs permission to save files in your Google Drive. Press Continue with Google again and tick the box "See, edit, create and delete only the specific Google Drive files that you use with this app".';
 
 function loadGis(){return new Promise((res,rej)=>{if(window.google&&google.accounts&&google.accounts.oauth2)return res();
   const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=()=>res();s.onerror=()=>rej(new Error('Could not load Google sign-in. Check your internet connection.'));document.head.append(s);});}
@@ -18,10 +20,11 @@ async function getToken(interactive){
   if(!tokenClient)tokenClient=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPES,callback:()=>{}});
   if(pending)return pending;
   pending=new Promise((res,rej)=>{
-    tokenClient.callback=r=>{pending=null;if(r.error){rej(new Error(r.error_description||r.error));return;}token=r.access_token;tokenExp=Date.now()+(+r.expires_in||3600)*1000;try{sessionStorage.setItem('mf-g-hint',me?me.email:'');}catch(_){}res(token);};
+    tokenClient.callback=r=>{pending=null;if(r.error){rej(new Error(r.error_description||r.error));return;}
+      if(!google.accounts.oauth2.hasGrantedAllScopes(r,DRIVE)){token=null;needConsent=true;const e=new Error(SCOPE_MSG);e.code='scope';rej(e);return;}needConsent=false;token=r.access_token;tokenExp=Date.now()+(+r.expires_in||3600)*1000;try{sessionStorage.setItem('mf-g-hint',me?me.email:'');}catch(_){}res(token);};
     tokenClient.error_callback=e=>{pending=null;rej(new Error(e&&e.type==='popup_closed'?'Sign-in window was closed.':(e&&e.message)||'Sign-in failed'));};
     let hint='';try{hint=localStorage.getItem('mf-g-email')||'';}catch(_){}
-    tokenClient.requestAccessToken({prompt:interactive?'':'none',login_hint:hint||undefined});
+    tokenClient.requestAccessToken({prompt:needConsent?'consent':(interactive?'':'none'),login_hint:hint||undefined});
   });
   return pending;
 }
@@ -31,7 +34,8 @@ async function call(url,opts,raw){
     let t;try{t=await getToken(false);}catch(e){const x=new Error('Your Google session has ended. Press Reconnect to continue.');x.code='auth';if(window.MF_onAuthLost)window.MF_onAuthLost();throw x;}
     const r=await fetch(url,{...opts,headers:{...(opts&&opts.headers||{}),Authorization:'Bearer '+t}});
     if(r.status===401&&attempt===0){token=null;continue;}
-    if(!r.ok){let m='';try{const j=await r.json();m=j.error&&j.error.message;}catch(_){}const e=new Error(m||('Google Drive error '+r.status));e.status=r.status;throw e;}
+    if(!r.ok){let m='';try{const j=await r.json();m=j.error&&j.error.message;}catch(_){}
+      if(r.status===403&&/insufficient.*scope/i.test(m)){token=null;needConsent=true;const e=new Error(SCOPE_MSG);e.code='scope';if(window.MF_onScopeLost)window.MF_onScopeLost();throw e;}const e=new Error(m||('Google Drive error '+r.status));e.status=r.status;throw e;}
     return raw?r:(r.status===204?null:r.json());
   }
 }

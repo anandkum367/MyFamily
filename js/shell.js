@@ -42,7 +42,7 @@ async function resolve(){
 async function setupAdmin(){const name=$('setup-family').value.trim()||'My family';$('setup-go').disabled=true;gateMsg('Creating your MyFamily folder…');
   try{X.root=await X.be.mkdir('MyFamily',null,{mfRoot:'1'});X.registry={app:'MyFamily',version:1,admins:[X.me.email],createdAt:new Date().toISOString()};X.regFile=null;await saveRegistry();
     const fam=await createFamily(name);X.role='admin';X.families=[fam];ls.set('mf-fam',fam.id);start();}
-  catch(e){gateMsg(e.message,true);$('setup-go').disabled=false;}}
+  catch(e){if(e.code==='scope')showGate('signin');gateMsg(e.message,true);$('setup-go').disabled=false;}}
 async function createFamily(name){const f=await X.be.mkdir('MyFamily - '+name,X.root.id,{mfFamily:'1'});const fam={id:f.id,name,users:[{email:X.me.email,name:X.me.name,role:'super',addedAt:new Date().toISOString()}],rolesFile:null};await writeRoles(fam);return fam;}
 
 // ---------- start the app ----------
@@ -120,9 +120,10 @@ window.MF_renderAdmin=renderAdmin;
 async function signIn(kind){const be=window.MF_BACKENDS[kind];if(!be){gateMsg('This sign-in option is not ready yet.',true);return;}X.be=be;
   document.querySelectorAll('#gate-signin button').forEach(b=>b.disabled=true);gateMsg('Signing in…');
   try{X.me=await be.signIn();ls.set('mf-be',kind);if(await resolve())start();}
-  catch(e){gateMsg(e.message||String(e),true);}
+  catch(e){if(e.code==='scope')showGate('signin');gateMsg(e.message||String(e),true);}
   document.querySelectorAll('#gate-signin button').forEach(b=>b.disabled=false);}
 window.MF_onAuthLost=()=>{$('authlost').hidden=false;};
+window.MF_onScopeLost=()=>{if(!$('gate').hidden){showGate('signin');}};
 document.addEventListener('DOMContentLoaded',()=>{
   $('go-google').addEventListener('click',()=>signIn('google'));
   const ms=$('go-ms');if(ms)ms.addEventListener('click',()=>signIn('microsoft'));
