@@ -1,0 +1,72 @@
+// Google sign-in and Google Drive storage for MyFamily.
+// Uses Google Identity Services (token model) and the Drive v3 REST API directly from the browser.
+(function(){
+'use strict';
+const CLIENT_ID='424247421972-b06t1mvgd0d5osfiifdk38pif8n98j66.apps.googleusercontent.com';
+const SCOPES='openid email profile https://www.googleapis.com/auth/drive.file';
+const API='https://www.googleapis.com/drive/v3';
+const UP='https://www.googleapis.com/upload/drive/v3';
+const FOLDER='application/vnd.google-apps.folder';
+let tokenClient=null,token=null,tokenExp=0,pending=null,me=null;
+
+function loadGis(){return new Promise((res,rej)=>{if(window.google&&google.accounts&&google.accounts.oauth2)return res();
+  const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=()=>res();s.onerror=()=>rej(new Error('Could not load Google sign-in. Check your internet connection.'));document.head.append(s);});}
+
+async function getToken(interactive){
+  if(token&&Date.now()<tokenExp-60000)return token;
+  await loadGis();
+  if(!tokenClient)tokenClient=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPES,callback:()=>{}});
+  if(pending)return pending;
+  pending=new Promise((res,rej)=>{
+    tokenClient.callback=r=>{pending=null;if(r.error){rej(new Error(r.error_description||r.error));return;}token=r.access_token;tokenExp=Date.now()+(+r.expires_in||3600)*1000;try{sessionStorage.setItem('mf-g-hint',me?me.email:'');}catch(_){}res(token);};
+    tokenClient.error_callback=e=>{pending=null;rej(new Error(e&&e.type==='popup_closed'?'Sign-in window was closed.':(e&&e.message)||'Sign-in failed'));};
+    let hint='';try{hint=localStorage.getItem('mf-g-email')||'';}catch(_){}
+    tokenClient.requestAccessToken({prompt:interactive?'':'none',login_hint:hint||undefined});
+  });
+  return pending;
+}
+
+async function call(url,opts,raw){
+  for(let attempt=0;attempt<2;attempt++){
+    let t;try{t=await getToken(false);}catch(e){const x=new Error('Your Google session has ended. Press Reconnect to continue.');x.code='auth';if(window.MF_onAuthLost)window.MF_onAuthLost();throw x;}
+    const r=await fetch(url,{...opts,headers:{...(opts&&opts.headers||{}),Authorization:'Bearer '+t}});
+    if(r.status===401&&attempt===0){token=null;continue;}
+    if(!r.ok){let m='';try{const j=await r.json();m=j.error&&j.error.message;}catch(_){}const e=new Error(m||('Google Drive error '+r.status));e.status=r.status;throw e;}
+    return raw?r:(r.status===204?null:r.json());
+  }
+}
+
+const q=s=>"'"+String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'")+"'";
+async function list(query,fields){let out=[],pageToken='';do{const p=new URLSearchParams({q:query,fields:'nextPageToken,files('+(fields||'id,name,mimeType,modifiedTime,appProperties,webViewLink')+')',pageSize:'1000',supportsAllDrives:'true',includeItemsFromAllDrives:'true',spaces:'drive'});if(pageToken)p.set('pageToken',pageToken);
+  const r=await call(API+'/files?'+p);out=out.concat(r.files||[]);pageToken=r.nextPageToken||'';}while(pageToken);return out;}
+
+function multipart(meta,body,type){const b='mfb'+Math.random().toString(36).slice(2);
+  const head='--'+b+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(meta)+'\r\n--'+b+'\r\nContent-Type: '+(type||'application/octet-stream')+'\r\n\r\n';
+  return{body:new Blob([head,body,'\r\n--'+b+'--']),type:'multipart/related; boundary='+b};}
+
+const G={
+  kind:'google',label:'Google Drive',
+  async signIn(){await getToken(true);return this.whoami();},
+  async trySilent(){return null;},
+  async reconnect(){token=null;await getToken(true);},
+  async whoami(){if(me)return me;const r=await call('https://www.googleapis.com/oauth2/v3/userinfo');me={email:String(r.email||'').toLowerCase(),name:r.name||r.email,picture:r.picture||''};try{localStorage.setItem('mf-g-email',me.email);}catch(_){}return me;},
+  signOut(){if(token&&window.google&&google.accounts)try{google.accounts.oauth2.revoke(token,()=>{});}catch(_){}token=null;me=null;try{localStorage.removeItem('mf-g-email');}catch(_){}},
+  async findByProp(key,val){return list('appProperties has { key='+q(key)+' and value='+q(val)+' } and trashed=false');},
+  async children(folderId){return list(q(folderId)+' in parents and trashed=false');},
+  async get(id){return call(API+'/files/'+encodeURIComponent(id)+'?fields=id,name,mimeType,modifiedTime,appProperties,webViewLink,capabilities(canEdit,canShare)&supportsAllDrives=true');},
+  async mkdir(name,parent,props){return call(API+'/files?fields=id,name,webViewLink&supportsAllDrives=true',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,mimeType:FOLDER,parents:parent?[parent]:undefined,appProperties:props||undefined})});},
+  async readJson(id){const r=await call(API+'/files/'+encodeURIComponent(id)+'?alt=media&supportsAllDrives=true',null,true);const t=await r.text();return t?JSON.parse(t):null;},
+  async writeJson(id,data){return call(UP+'/files/'+encodeURIComponent(id)+'?uploadType=media&fields=id,modifiedTime&supportsAllDrives=true',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});},
+  async createJson(name,parent,data,props){const m=multipart({name,parents:[parent],mimeType:'application/json',appProperties:props||undefined},JSON.stringify(data),'application/json');
+    return call(UP+'/files?uploadType=multipart&fields=id,name,modifiedTime&supportsAllDrives=true',{method:'POST',headers:{'Content-Type':m.type},body:m.body});},
+  async upload(blob,name,parent){const m=multipart({name,parents:[parent]},blob,blob.type||'application/octet-stream');
+    return call(UP+'/files?uploadType=multipart&fields=id,name,mimeType,size,webViewLink&supportsAllDrives=true',{method:'POST',headers:{'Content-Type':m.type},body:m.body});},
+  async trash(id){return call(API+'/files/'+encodeURIComponent(id)+'?supportsAllDrives=true',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({trashed:true})});},
+  async share(id,email,role,message){return call(API+'/files/'+encodeURIComponent(id)+'/permissions?sendNotificationEmail=true&supportsAllDrives=true'+(message?'&emailMessage='+encodeURIComponent(message):''),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'user',role:role||'writer',emailAddress:email})});},
+  async unshare(id,email){const r=await call(API+'/files/'+encodeURIComponent(id)+'/permissions?fields=permissions(id,emailAddress,role)&supportsAllDrives=true');const p=(r.permissions||[]).filter(x=>String(x.emailAddress||'').toLowerCase()===email.toLowerCase()&&x.role!=='owner');
+    for(const x of p)await call(API+'/files/'+encodeURIComponent(id)+'/permissions/'+x.id+'?supportsAllDrives=true',{method:'DELETE'});return p.length;},
+  fileUrl(id){return 'https://drive.google.com/file/d/'+encodeURIComponent(id)+'/view';},
+  folderUrl(id){return 'https://drive.google.com/drive/folders/'+encodeURIComponent(id);}
+};
+window.MF_BACKENDS=window.MF_BACKENDS||{};window.MF_BACKENDS.google=G;
+})();

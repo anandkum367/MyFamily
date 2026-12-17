@@ -1,3 +1,633 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MyFamily</title>
-<style>body{font-family:system-ui,sans-serif;max-width:640px;margin:40px auto;padding:0 16px;line-height:1.5;color:#15211f}a{color:#0d7a72}</style></head>
-<body><h1>MyFamily</h1><p>MyFamily keeps a family's documents, important dates, health records and monthly expenses in one place, stored in the family's own Google Drive or OneDrive.</p><p>The app is being built. <a href="privacy.html">Privacy policy</a> · <a href="terms.html">Terms of use</a></p></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MyFamily</title>
+<meta name="description" content="MyFamily keeps a family's documents, important dates, health records and monthly expenses in one place, stored in the family's own Google Drive or OneDrive.">
+<meta name="theme-color" content="#123b38">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}*,*::before,*::after{box-sizing:inherit}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<link rel="stylesheet" href="css/app.css?v=1">
+<link rel="stylesheet" href="css/shell.css?v=1">
+</head>
+<body>
+<main id="gate" class="gate">
+  <div class="gate-card">
+    <div class="gate-top"><h1>MyFamily</h1><p id="gate-lede">Your family's documents, important dates, health records and monthly expenses, kept in your own Google Drive or OneDrive.</p></div>
+    <div class="gate-body">
+      <div id="gate-signin" class="grid" style="gap:10px">
+        <button type="button" class="signin" id="go-google"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.3 0-9.7-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Continue with Google</button>
+        <button type="button" class="signin" id="go-ms" disabled title="Coming soon"><svg viewBox="0 0 23 23" aria-hidden="true"><path fill="#f35325" d="M1 1h10v10H1z"/><path fill="#81bc06" d="M12 1h10v10H12z"/><path fill="#05a6f0" d="M1 12h10v10H1z"/><path fill="#ffba08" d="M12 12h10v10H12z"/></svg>Continue with Microsoft (coming soon)</button>
+      </div>
+      <div id="gate-setup" class="grid" style="gap:10px" hidden>
+        <h2>Set up MyFamily</h2>
+        <p class="small muted" style="margin:0">No MyFamily folder was found for this account, so you will be the Admin. A folder called MyFamily is created in your Drive. You can add more families and people afterwards.</p>
+        <label class="f">Name of your family<input id="setup-family" type="text" placeholder="e.g. Anand's family" autocomplete="off"></label>
+        <button type="button" id="setup-go">Create MyFamily</button>
+      </div>
+      <div id="gate-wait" class="grid" style="gap:10px" hidden>
+        <h2>Almost there</h2>
+        <p class="small muted" style="margin:0" id="gate-wait-t"></p>
+        <div class="row" style="gap:8px"><button type="button" id="wait-retry">Try again</button><button type="button" class="ghost" id="wait-out">Use another account</button></div>
+      </div>
+      <div id="gate-msg" class="small muted" role="status"></div>
+      <p class="small muted" style="margin:6px 0 0"><a href="privacy.html">Privacy policy</a> · <a href="terms.html">Terms</a></p>
+    </div>
+  </div>
+</main>
+<div id="app" hidden>
+<div class="wrap">
+  <header class="top">
+    <div class="whobar" id="whobar"></div>
+    <div>
+      <h1>MyFamily</h1>
+      <p id="lede">Spending, income and savings for the whole family, from every bank account and credit card.</p>
+    </div>
+    <div class="envelopes" aria-hidden="true"><i style="background:var(--g1)"></i><i style="background:var(--g2)"></i><i style="background:var(--g3)"></i><i style="background:var(--g5)"></i><i style="background:var(--g6)"></i><i style="background:var(--g7)"></i><i style="background:var(--g8)"></i><i style="background:var(--g9)"></i><i style="background:var(--g11)"></i></div>
+    <div class="modes" role="group" aria-label="Switch area"><a href="#home" data-mode="family">Family</a><a href="#overview" data-mode="money">Money</a></div>
+    <div class="row" id="money-filters">
+      <label class="f" for="person">Whose spending
+        <select id="person"><option value="">Whole family</option></select>
+      </label>
+      <label class="f" for="period">Period
+        <select id="period"></select>
+      </label>
+    </div>
+  </header>
+
+  <nav aria-label="Sections">
+    <a href="#home" data-view="home" data-grp="family">Home</a>
+    <a href="#members" data-view="members" data-grp="family">Family</a>
+    <a href="#docs" data-view="docs" data-grp="family">Documents</a>
+    <a href="#dates" data-view="dates" data-grp="family">Dates and reminders</a>
+    <a href="#health" data-view="health" data-grp="family">Health records</a>
+    <a href="#vitals" data-view="vitals" data-grp="family">BP and sugar</a>
+    <a href="#admin" data-view="admin" data-grp="family">Admin</a>
+    <a href="#save" data-view="save">Where to save</a>
+    <a href="#overview" data-view="overview">Overview</a>
+    <a href="#budget" data-view="budget">Budget</a>
+    <a href="#split" data-view="split">Salary split</a>
+    <a href="#fixedvar" data-view="fixedvar">Fixed vs variable</a>
+    <a href="#cards" data-view="cards">Credit cards</a>
+    <a href="#people" data-view="people">By person</a>
+    <a href="#invest" data-view="invest">Savings and investments</a>
+    <a href="#transactions" data-view="transactions">Transactions</a>
+    <a href="#bills" data-view="bills">Bills and items</a>
+    <a href="#yummylite" data-view="yummylite">Yummylite</a>
+    <a href="#upload" data-view="upload">Add statements</a>
+    <a href="#coverage" data-view="coverage">Missing months</a>
+  </nav>
+
+  <div id="status" class="msg" hidden></div>
+
+  <!-- ================= MYFAMILY ================= -->
+  <!-- HOME -->
+  <section id="v-admin" class="grid" style="gap:16px" hidden>
+    <div class="panel"><h2 id="ad-title">Admin</h2><p class="muted small" style="margin:4px 0 0" id="ad-sub"></p></div>
+    <div id="ad-body" class="grid" style="gap:16px"></div>
+  </section>
+
+  <section id="v-home" class="grid" style="gap:16px" hidden>
+    <div class="widgets" id="hm-widgets" aria-label="Your documents"></div>
+    <div class="panel grid" style="gap:10px">
+      <div class="row" style="justify-content:space-between;align-items:end">
+        <div><h2>Needs attention</h2><p class="muted small" style="margin:4px 0 0" id="hm-sub">Anything overdue, and everything due in the next 7 days. Tick a line when it is done.</p></div>
+        <div class="row" style="gap:6px"><a class="btnlink" href="#docs" data-add="doc">+ Document</a><a class="btnlink" href="#dates" data-add="date">+ Date</a><a class="btnlink" href="#health" data-add="health">+ Health record</a><a class="btnlink" href="#vitals" data-add="vital">+ BP / sugar</a></div>
+      </div>
+      <div id="hm-due" class="agenda"></div>
+      <details id="hm-more-wrap"><summary id="hm-more-sum">Show more dates</summary><div id="hm-more" class="agenda" style="margin-top:8px"></div></details>
+    </div>
+    <div class="grid tiles" id="hm-tiles"></div>
+    <div class="grid two">
+      <div class="panel grid" style="gap:8px"><h2>Birthdays and anniversaries</h2><div id="hm-bdays" class="agenda"></div></div>
+      <div class="panel grid" style="gap:8px"><h2>Documents to renew</h2><p class="muted small" style="margin:0">Expired, or expiring within each document's reminder window.</p><div id="hm-docs" class="agenda"></div></div>
+    </div>
+  </section>
+
+  <!-- FAMILY MEMBERS -->
+  <section id="v-members" class="grid" style="gap:16px" hidden>
+    <div class="panel grid" style="gap:10px">
+      <h2>Family members</h2>
+      <p class="muted small" style="margin:0;max-width:75ch">The people whose documents, dates and health records you keep. Set them up once. A birth date here shows up on Home as a birthday reminder.</p>
+      <div class="tablewrap"><table><thead><tr><th>Name</th><th>Relation</th><th>Birth date</th><th>Blood group</th><th class="n">Documents</th><th class="n">Health records</th><th></th></tr></thead><tbody id="mb-body"></tbody></table></div>
+      <form id="mb-form" class="row" style="gap:8px;align-items:end">
+        <label class="f">Name <input type="text" id="mb-name" required style="width:160px"></label>
+        <label class="f">Relation <select id="mb-rel"><option>Self</option><option>Spouse</option><option>Son</option><option>Daughter</option><option>Father</option><option>Mother</option><option>Brother</option><option>Sister</option><option>Other</option></select></label>
+        <label class="f">Birth date <input type="date" id="mb-dob"></label>
+        <label class="f">Blood group <select id="mb-blood"><option value="">Not known</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select></label>
+        <button type="submit" id="mb-save">Add member</button><button type="button" class="ghost" id="mb-cancel" hidden>Cancel</button>
+        <span class="small muted" id="mb-msg" aria-live="polite"></span>
+      </form>
+      <div id="mb-suggest" class="row small" style="gap:8px" hidden></div>
+    </div>
+  </section>
+
+  <!-- DOCUMENTS -->
+  <section id="v-docs" class="grid" style="gap:16px" hidden>
+    <div class="panel grid" style="gap:10px">
+      <div class="row" style="justify-content:space-between;align-items:end">
+        <div><h2>Documents</h2><p class="muted small" style="margin:4px 0 0;max-width:75ch">IDs, licences, insurance, certificates and property papers, each with its scans and expiry date. Enter only the last 4 digits of any card or account number. Never enter a full card number, CVV or PIN.</p></div>
+        <div class="row" style="gap:8px"><label class="f" for="dc-who">Person <select id="dc-who" class="mf-who"></select></label><label class="f" for="dc-q">Search <input type="search" id="dc-q" placeholder="e.g. passport"></label><button type="button" id="dc-new">+ Add document</button></div>
+        <div id="dc-catf" class="row small muted" style="gap:8px;align-items:center" hidden></div>
+      </div>
+      <form id="dc-form" class="panel inset grid" style="gap:10px" hidden>
+        <h3 id="dc-form-h">Add document</h3>
+        <div class="row" style="gap:8px;align-items:end">
+          <label class="f">For <select id="dc-member" class="mf-member"></select></label>
+          <label class="f">Document type <select id="dc-type"></select></label>
+          <label class="f">Title (optional) <input type="text" id="dc-title" style="width:180px"></label>
+          <label class="f">Name on document <input type="text" id="dc-name" style="width:180px"></label>
+          <label class="f">Last 4 digits <input type="text" id="dc-last4" inputmode="numeric" maxlength="4" pattern="[0-9A-Za-z]{0,4}" style="width:70px"></label>
+        </div>
+        <div class="row" style="gap:8px;align-items:end">
+          <label class="f">Issued on <input type="date" id="dc-issued"></label>
+          <label class="f">Expires on <input type="date" id="dc-expiry"></label>
+          <label class="f">Remind me <select id="dc-remind"><option value="30">30 days before</option><option value="60" selected>60 days before</option><option value="90">90 days before</option><option value="180">6 months before</option></select></label>
+          <label class="f" style="flex:1;min-width:200px">Notes <input type="text" id="dc-notes"></label>
+        </div>
+        <div class="grid" style="gap:6px"><span class="small muted">Scans or photos (PDF or images, up to 20 MB each)</span><div id="dc-files" class="row" style="gap:6px"></div><input type="file" id="dc-file" accept="application/pdf,image/*" multiple></div>
+        <div class="row"><button type="submit" id="dc-save">Save document</button><button type="button" class="ghost" id="dc-cancel">Cancel</button><span class="small muted" id="dc-msg" aria-live="polite"></span></div>
+      </form>
+      <div id="dc-list" class="cards"></div>
+    </div>
+  </section>
+
+  <!-- DATES -->
+  <section id="v-dates" class="grid" style="gap:16px" hidden>
+    <div class="panel grid" style="gap:10px">
+      <div class="row" style="justify-content:space-between;align-items:end">
+        <div><h2>Dates and reminders</h2><p class="muted small" style="margin:4px 0 0;max-width:75ch">Bill due dates, renewals, birthdays, anniversaries and appointments. Monthly and yearly dates repeat on their own. "Add to Google Calendar" puts a date in your phone's calendar so it can remind you.</p></div>
+        <div class="row" style="gap:8px"><label class="f" for="dt-kindf">Show <select id="dt-kindf"><option value="">All kinds</option></select></label><button type="button" id="dt-new">+ Add date</button><button type="button" class="ghost" id="dt-csv">Download as CSV</button></div>
+      </div>
+      <form id="dt-form" class="panel inset grid" style="gap:10px" hidden>
+        <h3 id="dt-form-h">Add date</h3>
+        <div class="row" style="gap:8px;align-items:end">
+          <label class="f">What <input type="text" id="dt-title" required style="width:200px" placeholder="e.g. Alectra bill"></label>
+          <label class="f">Kind <select id="dt-kind"></select></label>
+          <label class="f">For <select id="dt-member" class="mf-member"><option value="">Whole family</option></select></label>
+          <label class="f">Date <input type="date" id="dt-date" required></label>
+          <label class="f">Repeats <select id="dt-repeat"><option value="none">Does not repeat</option><option value="monthly">Every month</option><option value="yearly">Every year</option></select></label>
+          <label class="f">Amount (optional) <input type="number" step="any" min="0" id="dt-amount" style="width:100px"></label>
+        </div>
+        <div class="row" style="gap:8px;align-items:end">
+          <label class="f">Phone for wishes (optional) <input type="tel" id="dt-phone" style="width:160px" placeholder="+1 or +91 number"></label>
+          <label class="f" style="flex:1;min-width:200px">Notes <input type="text" id="dt-notes"></label>
+        </div>
+        <div class="row"><button type="submit" id="dt-save">Save date</button><button type="button" class="ghost" id="dt-cancel">Cancel</button><span class="small muted" id="dt-msg" aria-live="polite"></span></div>
+      </form>
+      <div class="tablewrap"><table><thead><tr><th>Next</th><th>What</th><th>Kind</th><th>For</th><th>Repeats</th><th class="n">Amount</th><th></th></tr></thead><tbody id="dt-body"></tbody></table></div>
+    </div>
+    <div class="panel grid" style="gap:8px" id="dt-sugg-wrap">
+      <h2>Bills found in your statements</h2>
+      <p class="muted small" style="margin:0;max-width:75ch">Regular bills from the Money side, with the day of the month they usually leave your account. Add the ones you want reminders for.</p>
+      <div class="tablewrap"><table><thead><tr><th>Bill</th><th>Category</th><th class="n">Usual day</th><th class="n">Usual amount</th><th class="n">Months seen</th><th></th></tr></thead><tbody id="dt-sugg"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- HEALTH -->
+  <section id="v-health" class="grid" style="gap:16px" hidden>
+    <div class="panel grid" style="gap:10px">
+      <div class="row" style="justify-content:space-between;align-items:end">
+        <div><h2>Health records</h2><p class="muted small" style="margin:4px 0 0;max-width:75ch">Lab reports, prescriptions, discharge summaries, scans, vaccinations and medical bills, with their files. Type the test results from a lab report to see them as trends below.</p></div>
+        <div class="row" style="gap:8px"><label class="f" for="hl-who">Person <select id="hl-who" class="mf-who"></select></label><label class="f" for="hl-kindf">Record type <select id="hl-kindf"><option value="">All types</option></select></label><button type="button" id="hl-new">+ Add record</button></div>
+      </div>
+      <form id="hl-form" class="panel inset grid" style="gap:10px" hidden>
+        <h3 id="hl-form-h">Add health record</h3>
+        <div class="row" style="gap:8px;align-items:end">
+          <label class="f">For <select id="hl-member" class="mf-member"></select></label>
+          <label class="f">Type <select id="hl-kind"></select></label>
+          <label class="f">Date <input type="date" id="hl-date" required></label>
+          <label class="f">Title <input type="text" id="hl-title" style="width:200px" placeholder="e.g. Annual blood work"></label>
+          <label class="f">Doctor, lab or hospital <input type="text" id="hl-doctor" style="width:180px"></label>
+        </div>
+        <label class="f">Notes <input type="text" id="hl-notes"></label>
+        <div class="grid" style="gap:6px" id="hl-tests-wrap"><span class="small muted">Test results (for lab reports). Range is the normal range printed on the report.</span>
+          <div class="tablewrap"><table class="tests"><thead><tr><th>Test</th><th class="n">Result</th><th>Unit</th><th class="n">Range low</th><th class="n">Range high</th><th></th></tr></thead><tbody id="hl-tests"></tbody></table></div>
+          <div><button type="button" class="ghost" id="hl-addtest">+ Add a test</button></div><datalist id="hl-testnames"></datalist>
+        </div>
+        <div class="grid" style="gap:6px"><span class="small muted">Files (PDF or images)</span><div id="hl-files" class="row" style="gap:6px"></div><input type="file" id="hl-file" accept="application/pdf,image/*" multiple></div>
+        <div class="row"><button type="submit" id="hl-save">Save record</button><button type="button" class="ghost" id="hl-cancel">Cancel</button><span class="small muted" id="hl-msg" aria-live="polite"></span></div>
+      </form>
+      <div id="hl-list" class="cards"></div>
+    </div>
+    <div class="panel grid" style="gap:10px">
+      <div class="row" style="justify-content:space-between;align-items:end"><h2>Trends</h2>
+        <div class="row" style="gap:8px"><label class="f" for="tr-who">Person <select id="tr-who" class="mf-member"></select></label><label class="f" for="tr-test">Test <select id="tr-test"></select></label></div></div>
+      <div class="chart" id="tr-chart"></div>
+      <div class="tablewrap"><table><thead><tr><th>Date</th><th class="n">Result</th><th>Normal range</th><th></th></tr></thead><tbody id="tr-body"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- BP & SUGAR -->
+  <section id="v-vitals" class="grid" style="gap:16px" hidden>
+    <div class="panel grid" style="gap:10px">
+      <div class="row" style="justify-content:space-between;align-items:end">
+        <div><h2>BP and sugar</h2><p class="muted small" style="margin:4px 0 0;max-width:75ch">Home readings with the date and time. Averages cover the last 30 days. Usual home targets: BP under 135/85, fasting sugar 4.0 to 7.0 mmol/L (72 to 126 mg/dL); follow your doctor's targets where they differ.</p></div>
+        <div class="row" style="gap:8px"><label class="f" for="vt-who">Person <select id="vt-who" class="mf-member"></select></label><label class="f" for="vt-unit">Sugar unit <select id="vt-unit"><option value="mmol">mmol/L (Canada)</option><option value="mgdl">mg/dL (India)</option></select></label><button type="button" class="ghost" id="vt-csv">Download as CSV</button></div>
+      </div>
+      <form id="vt-form" class="row" style="gap:8px;align-items:end">
+        <label class="f">When <input type="datetime-local" id="vt-at" required></label>
+        <label class="f">BP upper <input type="number" id="vt-sys" min="50" max="260" style="width:80px"></label>
+        <label class="f">BP lower <input type="number" id="vt-dia" min="30" max="160" style="width:80px"></label>
+        <label class="f">Pulse <input type="number" id="vt-pulse" min="20" max="220" style="width:70px"></label>
+        <label class="f">Sugar <input type="number" step="any" id="vt-sugar" min="0" style="width:80px"></label>
+        <label class="f">Sugar taken <select id="vt-when"><option value="fasting">Fasting</option><option value="after meal">2 h after a meal</option><option value="random">Random</option></select></label>
+        <button type="submit" id="vt-save">Add reading</button><span class="small muted" id="vt-msg" aria-live="polite"></span>
+      </form>
+      <div class="grid tiles" id="vt-tiles"></div>
+    </div>
+    <div class="grid two">
+      <div class="panel grid" style="gap:8px"><h2>Blood pressure</h2><div class="legend"><span><i class="sw" style="background:var(--bad)"></i>Upper</span><span><i class="sw" style="background:var(--sky)"></i>Lower</span><span><i class="sw" style="background:var(--muted-bar)"></i>Target line</span></div><div class="chart" id="vt-bp"></div></div>
+      <div class="panel grid" style="gap:8px"><h2>Sugar</h2><div class="legend"><span><i class="sw" style="background:var(--income)"></i>Readings</span><span><i class="sw" style="background:var(--muted-bar)"></i>Target range (fasting)</span></div><div class="chart" id="vt-sg"></div></div>
+    </div>
+    <div class="panel grid" style="gap:8px">
+      <h2>All readings</h2>
+      <div class="tablewrap"><table><thead><tr><th>When</th><th class="n">BP</th><th class="n">Pulse</th><th class="n">Sugar</th><th>Taken</th><th></th></tr></thead><tbody id="vt-body"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- SAVE -->
+  <section id="v-save" class="grid" style="gap:16px" hidden>
+    <div class="panel grid" style="gap:10px">
+      <h2 id="sv-title">Where you can save</h2>
+      <p class="how" id="sv-lede"></p>
+      <div class="grid tiles" id="sv-tiles"></div>
+    </div>
+    <div id="sv-actions" class="grid" style="gap:14px"></div>
+    <div class="grid two">
+      <div class="panel grid" style="gap:8px">
+        <h2>Find out first</h2>
+        <p class="muted small" style="margin:0">Money that left with no clear purpose. Until it is labelled, nobody can tell whether it was needed. Open Transactions, pick the category and change each one to what it was for.</p>
+        <div id="sv-unknown" class="grid" style="gap:10px"></div>
+      </div>
+      <div class="panel grid" style="gap:8px">
+        <div class="row" style="justify-content:space-between"><h2>Charges that repeat every month</h2>
+          <label class="f" for="sv-rmonth">Show <select id="sv-rmonth"></select></label></div>
+        <p class="muted small" style="margin:0" id="sv-recur-note">Same shop, similar amount, in four or more months. Check each one is still wanted and on the cheapest plan.</p>
+        <div class="tablewrap"><table><thead id="sv-recur-h"><tr><th>Charged by</th><th class="n">Months</th><th class="n">Usual amount</th><th class="n">Per year</th></tr></thead><tbody id="sv-recur"></tbody><tfoot id="sv-recur-f"></tfoot></table></div>
+      </div>
+    </div>
+    <div class="panel grid" style="gap:8px">
+      <h2>Spending that went up recently</h2>
+      <p class="muted small" style="margin:0" id="sv-jump-note"></p>
+      <div class="tablewrap"><table><thead><tr><th>Category</th><th class="n">Before, a month</th><th class="n">Last 3 months, a month</th><th class="n">Change</th></tr></thead><tbody id="sv-jump"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- CARDS -->
+  <section id="v-cards" class="grid" style="gap:16px" hidden>
+    <div class="panel grid" style="gap:10px">
+      <h2>Credit cards</h2>
+      <p class="muted small" style="margin:0">Spending on each card in the period chosen above. Card payments are not counted here, only what was bought. Pick a card to see its categories and shops.</p>
+      <div class="tablewrap"><table><thead><tr><th>Card</th><th>Owner</th><th class="n">Spent</th><th class="n">A month</th><th class="n">Interest and fees</th><th>Biggest category</th></tr></thead><tbody id="cd-body"></tbody></table></div>
+    </div>
+    <div class="panel grid" style="gap:10px">
+      <div class="row" style="justify-content:space-between"><h2 id="cd-title">Card detail</h2><label class="f" for="cd-pick">Card <select id="cd-pick"></select></label></div>
+      <div class="grid two">
+        <div><h3 style="margin-bottom:8px">By category</h3><div class="chart" id="cd-cats"></div></div>
+        <div><h3 style="margin-bottom:8px">Top shops</h3><div class="mini" id="cd-shops"></div></div>
+      </div>
+    </div>
+    <div class="panel grid" style="gap:10px">
+      <h2>Categories across all cards</h2>
+      <div class="tablewrap"><table id="cd-matrix"></table></div>
+    </div>
+  </section>
+
+  <!-- PEOPLE -->
+  <section id="v-people" class="grid" style="gap:16px" hidden>
+    <div class="panel grid" style="gap:10px">
+      <h2>Spending by person</h2>
+      <p class="muted small" style="margin:0">Each transaction belongs to the person whose card or bank account was used. Shared bills such as rent are paid from Anand's accounts, so they appear under Anand. Use Print to take a copy into the conversation.</p>
+      <div class="people-bar" id="pp-bar" aria-hidden="true"></div>
+      <div class="grid tiles" id="pp-tiles"></div>
+      <div class="row noprint"><div class="seg" id="pp-seg" role="group" aria-label="Person"></div><button class="ghost" type="button" id="pp-print">Print this page</button></div>
+    </div>
+    <div class="grid two">
+      <div class="panel"><h2 id="pp-cat-title">Where it went</h2><div class="chart" id="pp-cats" style="margin-top:8px"></div></div>
+      <div class="panel grid" style="gap:8px"><h2>To talk about</h2><p class="muted small" style="margin:0">Spending that can come down, biggest first, with the yearly cost at this pace.</p><div id="pp-talk" class="grid" style="gap:10px"></div></div>
+    </div>
+    <div class="panel grid" style="gap:8px">
+      <h2>Biggest non-essential purchases</h2>
+      <div class="tablewrap"><table><thead><tr><th>Date</th><th>Card or account</th><th>Description</th><th>Category</th><th class="n">Amount</th></tr></thead><tbody id="pp-big"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- INVEST -->
+  <section id="v-invest" class="grid" style="gap:16px" hidden>
+    <div class="panel grid" style="gap:10px">
+      <h2>Savings and investments</h2>
+      <p class="muted small" style="margin:0" id="iv-note"></p>
+      <div class="grid tiles" id="iv-tiles"></div>
+    </div>
+    <div class="panel grid" style="gap:10px">
+      <h2>What to do</h2>
+      <ul id="iv-todo" style="margin:0;padding-left:20px;display:grid;gap:6px"></ul>
+    </div>
+    <div class="panel grid" style="gap:8px">
+      <h2>Canada: Wealthsimple</h2>
+      <div class="tablewrap"><table><thead><tr><th>Account</th><th>Fund</th><th class="n">Monthly deposit</th><th class="n">Put in</th><th class="n">Worth now</th><th class="n">Gain or loss</th></tr></thead><tbody id="iv-ca"></tbody></table></div>
+    </div>
+    <div class="panel grid" style="gap:8px">
+      <h2>India: shares (ICICIdirect)</h2>
+      <p class="muted small" style="margin:0" id="iv-in-note"></p>
+      <div class="tablewrap"><table><thead><tr><th>Company</th><th class="n">Shares</th><th class="n">Price (₹)</th><th class="n">Value (₹)</th><th style="width:28%">Share of portfolio</th></tr></thead><tbody id="iv-in"></tbody></table></div>
+    </div>
+    <div class="panel grid" style="gap:8px">
+      <h2>India: Jain PMS portfolios</h2>
+      <p class="muted small" style="margin:0" id="iv-pms-note"></p>
+      <div class="tablewrap"><table><thead><tr><th>Portfolio</th><th class="n">Stocks</th><th class="n">Cost (₹)</th><th class="n">Value (₹)</th><th class="n">Gain or loss</th><th class="n">Sitting in cash</th></tr></thead><tbody id="iv-pms"></tbody></table></div>
+      <div class="tablewrap"><table><thead><tr><th>Year</th><th class="n">Fees paid (₹)</th><th class="n">Dividends received (₹)</th></tr></thead><tbody id="iv-pms-y"></tbody></table></div>
+    </div>
+    <div class="panel grid" style="gap:8px">
+      <h2>India: mutual funds</h2>
+      <p class="muted small" style="margin:0" id="iv-mf-note"></p>
+      <div class="tablewrap"><table><thead><tr><th>Fund</th><th class="n">Value (₹)</th><th style="width:34%">Share</th></tr></thead><tbody id="iv-mf"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- BILLS -->
+  <section id="v-bills" class="grid" style="gap:16px" hidden>
+    <div class="panel grid" style="gap:10px">
+      <div><h2>Bills and items</h2><p class="muted small" style="margin:4px 0 0;max-width:80ch">What each shopping trip actually bought, item by item. Send photos of your bills in the chat and they are added here. Each item has a category from your budget template, and each bill is matched to its card charge once that statement is loaded.</p></div>
+      <div class="grid tiles" id="bl-tiles"></div>
+      <div class="row">
+        <label class="f" for="bl-month">Month <select id="bl-month"></select></label>
+        <label class="f" for="bl-cat">Category <select id="bl-cat"></select></label>
+        <label class="f" for="bl-grp">Item type <select id="bl-grp"></select></label>
+        <label class="f" for="bl-store">Shop <select id="bl-store"></select></label>
+        <label class="f" for="bl-q">Search items <input type="search" id="bl-q" placeholder="e.g. paneer"></label>
+      </div>
+    </div>
+    <div class="grid two">
+      <div class="panel grid" style="gap:8px"><h2>By category</h2><p class="muted small" style="margin:0">Including tax. Pick a row to see its items.</p>
+        <div class="tablewrap"><table><thead><tr><th>Category</th><th class="n">Items</th><th class="n">Amount</th></tr></thead><tbody id="bl-bycat"></tbody></table></div></div>
+      <div class="panel grid" style="gap:8px"><h2>By item type</h2><p class="muted small" style="margin:0">A finer split inside each category, such as vegetables, fruit or snacks.</p>
+        <div class="tablewrap"><table><thead><tr><th>Item type</th><th class="n">Items</th><th class="n">Amount</th></tr></thead><tbody id="bl-bygrp"></tbody></table></div></div>
+    </div>
+    <div class="panel grid" style="gap:8px">
+      <h2>Where is it cheapest?</h2>
+      <p class="muted small" style="margin:0" id="bl-cmp-note"></p>
+      <div class="row"><label class="f" for="bl-cmp-only">Show <select id="bl-cmp-only"><option value="multi">Products bought at 2 or more shops</option><option value="all">All products</option></select></label></div>
+      <div class="tablewrap"><table><thead><tr><th>Product</th><th>Cheapest at</th><th class="n">Best price</th><th>Prices at each shop</th><th class="n">Saving vs dearest</th><th>Last bought</th></tr></thead><tbody id="bl-cmp"></tbody></table></div>
+    </div>
+    <div class="panel grid" style="gap:8px">
+      <h2>Items</h2><p class="muted small" style="margin:0" id="bl-items-note"></p>
+      <div class="tablewrap"><table><thead><tr><th>Date</th><th>Shop</th><th>Item</th><th>Quantity</th><th class="n">Unit price</th><th class="n">Price</th><th class="n">With tax</th><th>Category</th><th>Item type</th></tr></thead><tbody id="bl-items"></tbody><tfoot id="bl-items-f"></tfoot></table></div>
+    </div>
+    <div class="panel grid" style="gap:8px">
+      <h2>Bills</h2><p class="muted small" style="margin:0">Each bill and the card charge it matches. A gift card or cash part of a bill does not appear on any statement.</p>
+      <div class="tablewrap"><table><thead><tr><th>Date</th><th>Shop</th><th class="n">Items</th><th class="n">Total</th><th>Paid with</th><th>Card charge in your statements</th></tr></thead><tbody id="bl-bills"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- FIXED VS VARIABLE -->
+  <!-- SALARY SPLIT -->
+  <section id="v-split" class="grid" style="gap:16px" hidden>
+    <div class="panel grid" style="gap:10px" id="bm-panel">
+      <div class="row" style="justify-content:space-between;align-items:end">
+        <div><h2>Salary benchmark: the 5-step split</h2><p class="muted small" style="margin:4px 0 0;max-width:75ch">Every dollar that comes in each month gets a job: 55% essentials, 5% guilt-free money, 10% debt, 15% short-term savings, 15% long-term investing. Short-term savings = money moved to the emergency fund plus whatever is left in the bank at month end. Long-term investing = money moved to Wealthsimple and India shares or mutual funds. Taxes, one-offs and unclear cash sit outside the 5 steps so they don't hide the picture.</p></div>
+        <div class="row" style="gap:8px"><label class="f" for="sp-month">Month <select id="sp-month"></select></label><label class="f" for="bm-base">Measure against <select id="bm-base"><option value="all">All income received</option><option value="salary">Salary only</option><option value="plan">Expected income (budget)</option></select></label><span class="small muted" id="bm-saved" aria-live="polite"></span></div>
+      </div>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Step</th><th class="n">Target %</th><th class="n">Target $</th><th class="n" id="bm-mh">This month</th><th class="n">Actual %</th><th style="width:16%">Against target</th><th class="n">Avg % (last 12)</th></tr></thead>
+        <tbody id="bm-body"></tbody>
+      </table></div>
+      <p class="small" id="bm-tip" style="margin:0;max-width:75ch"></p>
+      <h3 style="margin:6px 0 0">Month by month</h3><p class="small muted" style="margin:0">Each bar is one month's income split into the 5 steps, with the % and the dollars. Grey is money outside the 5 steps. The top bar is the target, worked out on your average income. The selected month has an outline.</p>
+      <div class="grid" style="gap:8px" id="bm-bars"></div>
+      <details><summary class="small">Show as a table</summary><p class="small muted" style="margin:6px 0">Under each heading: the target % and what it comes to on your average monthly income for the last 12 months. Each cell shows the actual % and dollars.</p>
+      <div class="tablewrap"><table>
+        <thead id="bm-mhead"></thead>
+        <tbody id="bm-months"></tbody>
+      </table></div></details>
+      <details><summary class="small">Change which step a category counts in</summary>
+        <div class="tablewrap" style="margin-top:8px"><table><thead><tr><th>Category</th><th>Counts in</th><th class="n">Avg / month (last 12)</th></tr></thead><tbody id="bm-map"></tbody></table></div>
+      </details>
+    </div>
+  </section>
+
+  <section id="v-fixedvar" class="grid" style="gap:16px" hidden>
+    <div class="panel grid" style="gap:10px">
+      <div class="row" style="justify-content:space-between;align-items:end">
+        <div><h2>Fixed vs variable</h2><p class="muted small" style="margin:4px 0 0;max-width:75ch"><b>Fixed</b> costs are the same or nearly the same every month (rent, utilities, phone, loans, insurance, subscriptions): keep them in control by checking that no bill creeps up. <b>Variable</b> costs depend on what you choose each month (groceries, eating out, shopping, fuel, travel): control them with a monthly target. One-off and unclear money is kept apart so it does not hide the trend. Canadian dollars only.</p></div>
+        <label class="f" for="fv-month">Month to check <select id="fv-month"></select></label>
+      </div>
+      <div class="grid tiles" id="fv-tiles"></div>
+    </div>
+    <div class="panel grid" style="gap:8px">
+      <h2>Month on month</h2>
+      <div class="row small" style="gap:14px"><span><i class="gdot" style="background:var(--violet)"></i>Fixed</span><span><i class="gdot" style="background:var(--accent)"></i>Variable</span><span><i class="gdot" style="background:var(--muted-bar)"></i>One-off and unclear</span></div>
+      <div class="tablewrap"><table><thead><tr><th>Month</th><th class="n">Fixed</th><th class="n">vs avg</th><th class="n">Variable</th><th class="n">vs avg</th><th class="n">One-off &amp; unclear</th><th class="n">Total</th><th style="width:30%">Split</th></tr></thead><tbody id="fv-mom"></tbody><tfoot id="fv-momf"></tfoot></table></div>
+    </div>
+    <div class="panel grid" style="gap:8px">
+      <h2>Fixed costs: is any bill creeping up?</h2>
+      <p class="muted small" style="margin:0" id="fv-fixed-note"></p>
+      <div class="tablewrap"><table><thead id="fv-fixed-h"></thead><tbody id="fv-fixed"></tbody></table></div>
+    </div>
+    <div class="panel grid" style="gap:8px">
+      <h2>Variable costs: where you can cut</h2>
+      <p class="muted small" style="margin:0;max-width:80ch">Target = one of your cheaper months in the last year (the month that was cheaper than three-quarters of the others), but never more than 30% below your average. You have already lived on that amount, so it is realistic. Saving per year = (your average − target) × 12. Months run from the latest backwards. Each month is green when it was at or under your budget (or the target, if no budget is set) and red when it was more than 10% over. Type a budget in the Budget column, or press "= target" to use the target.</p>
+      <div class="tablewrap"><table class="fvv"><thead id="fv-var-h"></thead><tbody id="fv-var"></tbody><tfoot id="fv-varf"></tfoot></table></div>
+    </div>
+    <div class="panel grid" style="gap:8px">
+      <h2>Change the split</h2>
+      <p class="muted small" style="margin:0">Choose where each category belongs. The change saves for everyone who uses this page.</p>
+      <div id="fv-classes" class="grid" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px 16px"></div>
+    </div>
+  </section>
+
+  <!-- YUMMYLITE -->
+  <section id="v-yummylite" class="grid" style="gap:16px" hidden>
+    <div class="panel grid" style="gap:10px">
+      <div class="row" style="justify-content:space-between;align-items:end">
+        <div><h2>Yummylite</h2><p class="muted small" style="margin:4px 0 0;max-width:75ch">The company's own books, kept apart from the family's. Contract income comes in from clients; the family only counts the salary you take, as "Salary from Yummylite". All amounts in Canadian dollars; US dollar invoices are converted at the rate below until you record what actually arrived.</p></div>
+        <label class="f" for="bz-year">Year <select id="bz-year"></select></label>
+      </div>
+      <div class="grid tiles" id="bz-tiles"></div>
+    </div>
+    <div class="panel grid" style="gap:8px">
+      <h2>Month by month</h2>
+      <p class="muted small" style="margin:0;max-width:75ch">Read from the company bank account ticked in Settings. Received = client deposits. Sent to family = transfers to your personal accounts plus any "Salary from Yummylite". Family bills paid by company = rent, groceries, cash and other household spending paid straight from the company account. Tax to set aside = HST on Canadian invoices + corporate tax on profit left in the company. These are estimates to guide what you keep aside; TaxTribe files the real numbers.</p>
+      <div class="tablewrap"><table><thead><tr><th>Month</th><th class="n">Invoiced</th><th class="n">Received from clients</th><th class="n">Business costs</th><th class="n">Tax paid to government</th><th class="n">Sent to family</th><th class="n">Family bills paid by company</th><th class="n">HST to keep</th><th class="n">Corp. tax to keep</th><th class="n">Left in company</th></tr></thead><tbody id="bz-months"></tbody><tfoot id="bz-mfoot"></tfoot></table></div>
+    </div>
+    <div class="panel grid" style="gap:10px">
+      <h2>Invoices</h2>
+      <form id="bz-form" class="row" style="gap:8px;align-items:end">
+        <label class="f">Client <input id="bz-client" required list="bz-clients" style="width:160px"></label><datalist id="bz-clients"></datalist>
+        <label class="f">Invoice no. <input id="bz-no" style="width:90px"></label>
+        <label class="f">Date <input id="bz-date" type="date" required></label>
+        <label class="f">Amount before tax <input id="bz-amt" type="number" step="any" min="0" required style="width:110px"></label>
+        <label class="f">Currency <select id="bz-cur"><option>CAD</option><option>USD</option></select></label>
+        <label class="f">HST % <input id="bz-hst" type="number" step="any" min="0" value="13" style="width:64px"></label>
+        <button type="submit" id="bz-add">Add invoice</button><span class="small muted" id="bz-msg" aria-live="polite"></span>
+      </form>
+      <div class="tablewrap"><table><thead><tr><th>Date</th><th>Client</th><th>No.</th><th class="n">Amount</th><th class="n">HST</th><th class="n">Total billed</th><th>Paid on</th><th class="n">CAD received</th><th></th></tr></thead><tbody id="bz-inv"></tbody></table></div>
+    </div>
+    <div class="panel grid" style="gap:10px">
+      <h2>Settings</h2>
+      <div class="row" style="gap:12px;align-items:end">
+        <label class="f">Expected contract income / month (CAD) <input id="bz-plan-inc" type="number" step="any" min="0" style="width:130px"></label>
+        <label class="f">Planned salary / month (take-home) <input id="bz-plan-sal" type="number" step="any" min="0" style="width:130px"></label>
+        <label class="f">Corporate tax % on profit <input id="bz-tax" type="number" step="any" min="0" style="width:80px"></label>
+        <label class="f">USD to CAD rate <input id="bz-fx" type="number" step="any" min="0" style="width:80px"></label>
+        <span class="small muted" id="bz-smsg" aria-live="polite"></span>
+      </div>
+      <div class="grid" style="gap:6px"><span class="small muted">Bank accounts that belong to the company. Their transactions are read into this tab.</span><div id="bz-accs" class="row" style="gap:12px"></div><label class="row small" style="gap:6px;align-items:center"><input type="checkbox" id="bz-keep"> Also keep the company account in the family totals (use this while household bills are paid from it)</label></div>
+      <div class="msg small" style="max-width:80ch"><b>Monthly routine.</b> 1) Add each invoice the day you send it. 2) When the client pays, type the date and the CAD that arrived. 3) Pay yourself the planned salary and send the payroll deductions to CRA by the 15th. 4) Move the "Tax to keep" amount into a separate savings account so HST and corporate tax are ready when they are due.</div>
+    </div>
+  </section>
+
+  <!-- BUDGET -->
+  <section id="v-budget" class="grid" style="gap:16px" hidden>
+    <div class="panel grid" style="gap:10px">
+      <div class="row" style="justify-content:space-between;align-items:end">
+        <div><h2>Budget</h2><p class="muted small" style="margin:4px 0 0;max-width:75ch">One line per category, from your past spending. Set a monthly or yearly amount, remove lines you don't need this year, and watch the "Not in your budget" list for new spending. Canadian dollars only; India spending is not included. Changes save as you type; press Enter or click elsewhere to update the totals.</p></div>
+        <div class="row" style="gap:8px"><label class="f" for="bg-month">Track month <select id="bg-month"></select></label><button type="button" class="ghost" id="bg-fill">Fill blanks from my average</button><button type="button" class="ghost" id="bg-reset">Clear all budgets</button><span class="small muted" id="bg-saved" aria-live="polite"></span></div>
+      </div>
+      <div class="grid tiles" id="bg-tiles"></div>
+    </div>
+    <div class="panel grid" style="gap:8px">
+      <h2>Income</h2><p class="muted small" style="margin:0;max-width:75ch">What you expect to receive from each source, and what actually came in. Set a monthly or yearly amount for salary, rent, dividends, Uber Eats earnings and the rest. Canadian dollars only.</p>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Source</th><th class="n">Expected</th><th>Per</th><th class="n">Avg / month (last 12)</th><th class="n" id="bi-mh">This month</th><th style="width:14%">Month received</th><th class="n" id="bi-yh">This year</th><th style="width:14%">Year received</th><th></th></tr></thead>
+        <tbody id="bi-body"></tbody><tfoot id="bi-foot"></tfoot>
+      </table></div>
+      <div class="row" style="gap:10px;align-items:center"><select id="bi-addsel" aria-label="Add an income source"></select><span class="small muted">Sources with nothing received in the last 12 months are hidden until you add them.</span></div>
+    </div>
+    <div class="panel grid" style="gap:8px">
+      <h2>Spending</h2>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Category</th><th class="n">Budget</th><th>Per</th><th class="n">Avg / month (last 12)</th><th class="n" id="bg-mh">This month</th><th style="width:14%">Month used</th><th class="n" id="bg-yh">This year</th><th style="width:14%">Year used</th><th></th></tr></thead>
+        <tbody id="bg-body"></tbody><tfoot id="bg-foot"></tfoot>
+      </table></div>
+      <div class="row" style="gap:10px;align-items:center"><select id="bg-addsel" aria-label="Add a budget line"></select><span class="small muted">Lines with no spending in the last 12 months are hidden until you add them.</span></div>
+      <div id="bg-removed-wrap" class="row" style="gap:6px;align-items:center" hidden><span class="small muted">Removed for this year:</span><span id="bg-removed" class="row" style="gap:6px"></span></div>
+    </div>
+    <div class="panel grid" style="gap:8px">
+      <h2>Not in your budget</h2>
+      <p class="muted small" style="margin:0" id="bg-unb-note"></p>
+      <div class="tablewrap"><table><thead><tr><th>Category</th><th class="n">This month</th><th class="n">This year</th><th></th></tr></thead><tbody id="bg-unb"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- OVERVIEW -->
+  <section id="v-overview" class="grid" style="gap:18px" hidden>
+    <div class="grid tiles">
+      <div class="panel tile"><div class="lab">Spent (CAD)</div><div class="big" id="k-spend">—</div><div class="note" id="k-spend-n"></div></div>
+      <div class="panel tile"><div class="lab">Income</div><div class="big" id="k-inc">—</div><div class="note">Salary, benefits, sub-tenant rent</div></div>
+      <div class="panel tile"><div class="lab">Saved</div><div class="big" id="k-saved">—</div><div class="note" id="k-rate"></div></div>
+      <div class="panel tile"><div class="lab">Cash + unlabelled e-Transfers</div><div class="big warn" id="k-unk">—</div><div class="note">Label these to see where it went</div></div>
+      <div class="panel tile"><div class="lab">India spending (INR)</div><div class="big" id="k-inr">—</div><div class="note">ICICI bank and card, not in CAD totals</div></div>
+    </div>
+    <div class="panel">
+      <h2>Spending and income by month</h2>
+      <div class="legend" style="margin:6px 0 8px"><span><i class="sw" style="background:var(--accent)"></i>Spending</span><span><i class="sw" style="background:var(--bad)"></i>Spending above income</span><span><i class="sw" style="background:var(--income)"></i>Income</span></div>
+      <div class="chart" id="c-month" style="min-height:260px"></div>
+    </div>
+    <div class="panel grid" style="gap:8px">
+      <h2>Month by month: income, expenses and balance</h2>
+      <p class="muted small" style="margin:0">All income (salary, benefits, rent, dividends, interest, PF, LIC and other money received) minus all spending. Transfers, card payments, investments and share sales are left out. Canada and India are kept separate because they are in different currencies.</p>
+      <div class="tablewrap" style="max-height:520px;overflow:auto"><table>
+        <thead><tr><th>Month</th><th class="n">Income (CAD)</th><th class="n">Expenses (CAD)</th><th class="n">Balance (CAD)</th><th class="n">Running total (CAD)</th><th class="n">Income (INR)</th><th class="n">Expenses (INR)</th><th class="n">Balance (INR)</th></tr></thead>
+        <tbody id="ov-mt"></tbody><tfoot id="ov-mt-f"></tfoot>
+      </table></div>
+    </div>
+    <div class="grid two">
+      <div class="panel">
+        <h2>Where it went</h2>
+        <p class="muted small" style="margin:4px 0 10px">Total for the period chosen above.</p>
+        <div class="chart" id="c-cat" style="min-height:200px"></div>
+      </div>
+      <div class="panel">
+        <h2>Budget by group</h2>
+        <p class="muted small" style="margin:4px 0 10px" id="bud-note">Average month in this period against your budget. Change amounts in the <a href="#budget">Budget</a> tab.</p>
+        <div class="tablewrap"><table>
+          <thead><tr><th>Group</th><th class="n">Budget / mo</th><th class="n">Actual / mo</th><th></th></tr></thead>
+          <tbody id="bud-body"></tbody>
+        </table></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- UPLOAD -->
+  <section id="v-upload" class="grid" hidden>
+    <div class="panel grid" style="gap:14px">
+      <h2>Add a statement</h2>
+      <p class="muted" style="margin:0;max-width:70ch">Download the transactions as a CSV file from your bank's website (usually Accounts, then Download or Export, then CSV). Pick the account, then drop the file here. Nothing is saved until you press Save.</p>
+      <div class="row">
+        <label class="f" for="up-acc">Account <select id="up-acc"></select></label>
+        <button class="ghost" id="up-newacc-btn" type="button">New account</button>
+      </div>
+      <div id="up-newacc" class="row" hidden>
+        <label class="f" for="na-name">Account name <input type="text" id="na-name" placeholder="e.g. Tangerine card"></label>
+        <label class="f" for="na-owner">Owner <input type="text" id="na-owner" placeholder="Name"></label>
+        <label class="f" for="na-kind">Type <select id="na-kind"><option value="card">Credit card</option><option value="bank">Bank account</option></select></label>
+        <label class="f" for="na-cur">Currency <select id="na-cur"><option>CAD</option><option>INR</option><option>USD</option></select></label>
+        <button type="button" id="na-save">Add account</button>
+      </div>
+      <div class="drop" id="drop">Drop a CSV file here, or <label style="color:var(--accent);cursor:pointer;text-decoration:underline">choose a file<input type="file" id="up-file" accept=".csv,text/csv" hidden></label></div>
+      <div id="map" class="grid" style="gap:12px" hidden>
+        <h3 id="map-title">Check the columns</h3>
+        <div class="row" id="map-row">
+          <label class="f" for="m-date">Date column <select id="m-date"></select></label>
+          <label class="f" for="m-desc">Description column <select id="m-desc"></select></label>
+          <label class="f" for="m-desc2">Extra description <select id="m-desc2"></select></label>
+          <label class="f" for="m-amt">Amount column <select id="m-amt"></select></label>
+          <label class="f" for="m-debit">or Debit column <select id="m-debit"></select></label>
+          <label class="f" for="m-credit">and Credit column <select id="m-credit"></select></label>
+          <label class="f" for="m-sign">Purchases appear as <select id="m-sign"><option value="1">Positive numbers</option><option value="-1">Negative numbers</option></select></label>
+          <label class="f" for="m-dfmt">Date order <select id="m-dfmt"><option value="auto">Automatic</option><option value="mdy">Month/Day/Year</option><option value="dmy">Day/Month/Year</option></select></label>
+        </div>
+        <div id="prev-sum" class="msg"></div>
+        <div class="tablewrap" style="max-height:420px;overflow:auto"><table>
+          <thead><tr><th>Date</th><th>Description</th><th class="n">Amount</th><th>Counts as</th></tr></thead>
+          <tbody id="prev-body"></tbody>
+        </table></div>
+        <div id="confirm" class="msg err" hidden></div>
+        <div class="row"><button type="button" id="up-save">Save</button><button type="button" class="ghost" id="up-cancel">Cancel</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TRANSACTIONS -->
+  <section id="v-transactions" class="grid" hidden>
+    <div class="panel grid" style="gap:12px">
+      <h2>Transactions</h2>
+      <div class="row">
+        <label class="f" for="t-acc">Account <select id="t-acc"></select></label>
+        <label class="f" for="t-cat">Category <select id="t-cat"></select></label>
+        <label class="f" for="t-dc">Debit or credit <select id="t-dc"><option value="">Both</option><option value="Debit">Debit (money out)</option><option value="Credit">Credit (money in)</option></select></label>
+        <label class="f" for="t-q">Search <input type="search" id="t-q" placeholder="e.g. Interac"></label>
+        <button type="button" id="t-unclear" style="align-self:end">Show only unclear</button>
+      </div>
+      <p class="muted small" id="t-sum" style="margin:0"></p>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Date</th><th>Account</th><th>Description</th><th>Debit / Credit</th><th class="n">Amount</th><th>Category</th></tr></thead>
+        <tbody id="t-body"></tbody>
+      </table></div>
+    </div>
+  </section>
+
+  <!-- COVERAGE -->
+  <section id="v-coverage" class="grid" hidden>
+    <div class="panel grid" style="gap:12px">
+      <h2>Missing months</h2>
+      <p class="muted" style="margin:0">Transactions saved for each account and month. Red cells have nothing saved: download that month's statement and add it. A month with no spending on a card can stay empty.</p>
+      <div class="tablewrap"><table class="cov"><thead id="cov-head"></thead><tbody id="cov-body"></tbody></table></div>
+    </div>
+  </section>
+
+  <footer>
+    <p><b>Privacy.</b> Your family's records are saved only in your own Google Drive or OneDrive folder, shared with the people your Admin adds. MyFamily has no server of its own. Statement files are read inside your browser. <a href="privacy.html">Privacy policy</a> · <a href="terms.html">Terms</a></p>
+  </footer>
+</div>
+</div>
+<div id="authlost" class="authlost" hidden><span>Your sign-in has expired.</span><button type="button" id="reconnect">Reconnect</button></div>
+<script>window.MF_VER='1';</script>
+<script src="js/google.js?v=1"></script>
+<script src="js/store.js?v=1"></script>
+<script src="js/shell.js?v=1"></script>
+</body>
+</html>

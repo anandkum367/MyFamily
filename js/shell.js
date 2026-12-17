@@ -1,0 +1,136 @@
+// Sign-in, families, roles and user management for MyFamily.
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const el=(tag,attrs,...kids)=>{const e=document.createElement(tag);if(attrs)for(const k in attrs){const v=attrs[k];if(v==null||v===false)continue;if(k==='class')e.className=v;else if(k==='text')e.textContent=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else e.setAttribute(k,v===true?'':v);}kids.forEach(k=>{if(k!=null&&k!==false)e.append(k);});return e;};
+const ROLE_L={admin:'Admin',super:'Super User',member:'Member'};
+const APP_URL=location.origin+location.pathname;
+const ls={get:k=>{try{return localStorage.getItem(k);}catch(_){return null;}},set:(k,v)=>{try{localStorage.setItem(k,v);}catch(_){}},del:k=>{try{localStorage.removeItem(k);}catch(_){}}};
+const X={be:null,me:null,root:null,registry:null,regFile:null,families:[],fam:null,role:null};
+window.MF_X=X;
+
+function gateMsg(t,bad){const m=$('gate-msg');m.textContent=t||'';m.className='small '+(bad?'bad':'muted');}
+function showGate(mode){gateMsg('');$('gate').hidden=false;$('app').hidden=true;$('gate-signin').hidden=mode!=='signin';$('gate-setup').hidden=mode!=='setup';$('gate-wait').hidden=mode!=='wait';}
+
+// ---------- discovery ----------
+async function findRoot(){const r=await X.be.findByProp('mfRoot','1');return r.find(f=>f.mimeType==='application/vnd.google-apps.folder'||f.mimeType==='folder')||r[0]||null;}
+async function readRoles(folderId){const kids=await X.be.children(folderId);const f=kids.find(k=>k.name==='roles.json');if(!f)return{file:null,data:{users:[]}};const d=await X.be.readJson(f.id);return{file:f,data:d||{users:[]}};}
+async function writeRoles(fam){const body={family:{name:fam.name},users:fam.users,savedAt:new Date().toISOString(),savedBy:X.me.email};
+  if(fam.rolesFile)await X.be.writeJson(fam.rolesFile.id,body);else fam.rolesFile=await X.be.createJson('roles.json',fam.id,body,{mfRoles:'1'});}
+async function loadFamily(folder){const r=await readRoles(folder.id);return{id:folder.id,name:(r.data.family&&r.data.family.name)||folder.name.replace(/^MyFamily - /,''),users:r.data.users||[],rolesFile:r.file};}
+async function saveRegistry(){const body={...X.registry,savedAt:new Date().toISOString(),savedBy:X.me.email};if(X.regFile)await X.be.writeJson(X.regFile.id,body);else X.regFile=await X.be.createJson('registry.json',X.root.id,body,{mfRegistry:'1'});}
+
+async function resolve(){
+  gateMsg('Looking for your family…');
+  X.root=await findRoot().catch(()=>null);
+  if(X.root){const kids=await X.be.children(X.root.id);X.regFile=kids.find(k=>k.name==='registry.json')||null;X.registry=X.regFile?await X.be.readJson(X.regFile.id):null;
+    if(X.registry&&(X.registry.admins||[]).includes(X.me.email)){X.role='admin';
+      const folders=kids.filter(k=>/folder/.test(k.mimeType||'')&&k.appProperties&&k.appProperties.mfFamily==='1');
+      X.families=await Promise.all(folders.map(loadFamily));return true;}}
+  // not an admin: find families shared with this person
+  const seen=new Map();
+  try{(await X.be.findByProp('mfFamily','1')).forEach(f=>seen.set(f.id,f));}catch(_){}
+  const join=(location.hash.match(/join=([\w-]+)/)||[])[1];const saved=ls.get('mf-fam');
+  for(const id of [join,saved].filter(Boolean)){if(seen.has(id))continue;try{const f=await X.be.get(id);seen.set(f.id,f);}catch(_){}}
+  const fams=[];for(const f of seen.values()){try{const fam=await loadFamily(f);const u=fam.users.find(u=>u.email===X.me.email);if(u){fam.myRole=u.role;fams.push(fam);}}catch(_){}}
+  X.families=fams;if(fams.length)return true;
+  if(join){showGate('wait');$('gate-wait-t').textContent='This invite link could not be opened with '+X.me.email+'. Make sure you signed in with the email address the invite was sent to. If you just got the invite, wait a minute and press Try again.';return false;}
+  if(X.root){showGate('wait');$('gate-wait-t').textContent='You are signed in as '+X.me.email+', but no family has been shared with you yet. Ask the family Admin to add you, then open the invite link from their email.';return false;}
+  showGate('setup');return false;
+}
+
+async function setupAdmin(){const name=$('setup-family').value.trim()||'My family';$('setup-go').disabled=true;gateMsg('Creating your MyFamily folder…');
+  try{X.root=await X.be.mkdir('MyFamily',null,{mfRoot:'1'});X.registry={app:'MyFamily',version:1,admins:[X.me.email],createdAt:new Date().toISOString()};X.regFile=null;await saveRegistry();
+    const fam=await createFamily(name);X.role='admin';X.families=[fam];ls.set('mf-fam',fam.id);start();}
+  catch(e){gateMsg(e.message,true);$('setup-go').disabled=false;}}
+async function createFamily(name){const f=await X.be.mkdir('MyFamily - '+name,X.root.id,{mfFamily:'1'});const fam={id:f.id,name,users:[{email:X.me.email,name:X.me.name,role:'super',addedAt:new Date().toISOString()}],rolesFile:null};await writeRoles(fam);return fam;}
+
+// ---------- start the app ----------
+function start(){
+  const want=ls.get('mf-fam');X.fam=X.families.find(f=>f.id===want)||X.families[0];ls.set('mf-fam',X.fam.id);
+  const myRole=X.role==='admin'?'admin':(X.fam.users.find(u=>u.email===X.me.email)||{}).role||'member';X.famRole=myRole;
+  window.MF_ROLE=myRole;window.MF_CAN_DELETE=myRole!=='member';document.body.dataset.role=myRole;
+  window.MF_fileUrl=f=>X.be.fileUrl(f.id);
+  const store=window.MF_createStore({be:X.be,folderId:X.fam.id,role:myRole,email:X.me.email,name:X.me.name});
+  window.claude={use:store.use};
+  if(/join=/.test(location.hash))history.replaceState(null,'',location.pathname+'#home');
+  $('gate').hidden=true;$('app').hidden=false;renderBar();
+  ['js/tracker.js','js/family.js'].forEach(src=>{const s=document.createElement('script');s.src=src+'?v='+(window.MF_VER||'1');s.async=false;document.body.append(s);});
+}
+function renderBar(){const bar=$('whobar');bar.replaceChildren();
+  if(X.families.length>1){const sel=el('select',{'aria-label':'Family',id:'fam-switch'});X.families.forEach(f=>sel.append(new Option(f.name,f.id,false,f.id===X.fam.id)));sel.addEventListener('change',()=>{ls.set('mf-fam',sel.value);location.reload();});bar.append(sel);}
+  else bar.append(el('span',{class:'fam-name',text:X.fam.name}));
+  bar.append(el('span',{class:'role-badge',text:ROLE_L[X.famRole]||X.famRole}),el('span',{class:'who',text:X.me.email}),el('button',{type:'button',class:'ghost small',text:'Sign out',onclick:()=>{X.be.signOut();ls.del('mf-be');location.hash='';location.reload();}}));
+  const nav=document.querySelector('a[data-view="admin"]');if(nav)nav.textContent=X.famRole==='admin'?'Admin':'Users';
+  if(nav&&X.famRole==='member')nav.remove();
+}
+
+// ---------- admin / users screen ----------
+function inviteLink(fam){return APP_URL+'#join='+fam.id;}
+async function addUser(fam,email,role,name){email=email.trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))throw new Error('Enter a valid email address.');
+  if(fam.users.some(u=>u.email===email))throw new Error(email+' is already in '+fam.name+'.');
+  const msg='You have been added to the "'+fam.name+'" family on MyFamily as '+(ROLE_L[role]||role)+'. Open '+inviteLink(fam)+' and sign in with this email address.';
+  await X.be.share(fam.id,email,'writer',msg);fam.users.push({email,name:name||'',role,addedAt:new Date().toISOString(),addedBy:X.me.email});await writeRoles(fam);}
+async function removeUser(fam,email){await X.be.unshare(fam.id,email);fam.users=fam.users.filter(u=>u.email!==email);await writeRoles(fam);}
+async function setRole(fam,email,role){const u=fam.users.find(u=>u.email===email);if(u){u.role=role;await writeRoles(fam);}}
+async function addAdmin(email){email=email.trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))throw new Error('Enter a valid email address.');if(X.registry.admins.includes(email))throw new Error(email+' is already an Admin.');
+  await X.be.share(X.root.id,email,'writer','You have been made an Admin of MyFamily. Open '+APP_URL+' and sign in with this email address.');X.registry.admins.push(email);await saveRegistry();}
+async function removeAdmin(email){if(X.registry.admins.length<2)throw new Error('There must be at least one Admin.');await X.be.unshare(X.root.id,email);X.registry.admins=X.registry.admins.filter(a=>a!==email);await saveRegistry();}
+
+function confirmBtn(label,confirmLabel,fn){const b=el('button',{type:'button',class:'ghost small',text:label});b.addEventListener('click',async()=>{if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent=confirmLabel;setTimeout(()=>{b.dataset.armed='';b.textContent=label;},4000);return;}b.disabled=true;try{await fn();}catch(e){amsg(e.message,true);b.disabled=false;}});return b;}
+function amsg(t,bad){const m=$('ad-msg');if(!m)return;m.textContent=t||'';m.className='small '+(bad?'bad':'ok-t');}
+function copyBtn(text){const b=el('button',{type:'button',class:'ghost small',text:'Copy invite link'});b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(text);b.textContent='Copied';setTimeout(()=>b.textContent='Copy invite link',2000);}catch(_){prompt&&0;amsg(text);}});return b;}
+
+function renderAdmin(){const box=$('ad-body');if(!box)return;box.replaceChildren();const isAdmin=X.famRole==='admin';
+  const fams=isAdmin?X.families:[X.fam];
+  $('ad-title').textContent=isAdmin?'Admin':'Users in '+X.fam.name;
+  $('ad-sub').textContent=isAdmin?'Create families, add or remove people, and set what each person can do. Each family\'s records are kept in its own folder, shared only with that family.':'Add or remove people in your family. Super Users can do everything in the family. Members can view, upload documents and update records, but cannot delete.';
+  // add user form
+  const email=el('input',{type:'email',id:'ad-email',placeholder:'name@gmail.com',autocomplete:'off'});const nm=el('input',{type:'text',id:'ad-name',placeholder:'Name (optional)'});
+  const famSel=el('select',{id:'ad-fam'});fams.forEach(f=>famSel.append(new Option(f.name,f.id,false,f.id===X.fam.id)));
+  const roleSel=el('select',{id:'ad-role'});roleSel.append(new Option('Member','member'),new Option('Super User','super'));if(isAdmin)roleSel.append(new Option('Admin (all families)','admin'));
+  const add=el('button',{type:'submit',text:'Add and send invite'});
+  const form=el('form',{class:'panel grid',style:'gap:10px'},el('h2',{text:'Add a person'}),
+    el('div',{class:'row',style:'gap:10px;align-items:end'},el('label',{class:'f'},'Email',email),el('label',{class:'f'},'Name',nm),isAdmin?el('label',{class:'f'},'Family',famSel):null,el('label',{class:'f'},'Role',roleSel),add),
+    el('p',{class:'small muted',style:'margin:0',text:'They get an email from Google Drive with the invite link. They sign in with that same email address, Google or Microsoft account.'}),el('div',{id:'ad-msg',class:'small'}));
+  form.addEventListener('submit',async e=>{e.preventDefault();add.disabled=true;amsg('Adding…');try{if(roleSel.value==='admin'){await addAdmin(email.value);}else{const fam=fams.find(f=>f.id===famSel.value)||X.fam;await addUser(fam,email.value,roleSel.value,nm.value.trim());}const who=email.value.trim();renderAdmin();amsg('Added '+who+'. Google Drive has emailed them the invite.');}catch(err){amsg(err.message,true);}add.disabled=false;});
+  box.append(form);
+  // families with users
+  fams.forEach(fam=>{const tb=el('tbody');
+    fam.users.slice().sort((a,b)=>a.email.localeCompare(b.email)).forEach(u=>{const me=u.email===X.me.email;
+      const rs=el('select',{'aria-label':'Role for '+u.email});rs.append(new Option('Member','member',false,u.role==='member'),new Option('Super User','super',false,u.role==='super'));rs.disabled=me;
+      rs.addEventListener('change',async()=>{try{await setRole(fam,u.email,rs.value);amsg('Role updated.');}catch(e){amsg(e.message,true);}});
+      tb.append(el('tr',null,el('td',null,el('b',{text:u.name||u.email.split('@')[0]}),el('div',{class:'small muted',text:u.email})),el('td',null,rs),el('td',{class:'small muted',text:u.addedAt?new Date(u.addedAt).toLocaleDateString('en-CA',{day:'numeric',month:'short',year:'numeric'}):''}),
+        el('td',null,me?el('span',{class:'small muted',text:'You'}):confirmBtn('Remove','Press again to remove',async()=>{await removeUser(fam,u.email);renderAdmin();amsg('Removed '+u.email+' from '+fam.name+'.');}))));});
+    box.append(el('section',{class:'panel grid',style:'gap:10px'},el('div',{class:'row',style:'justify-content:space-between;align-items:center'},el('h2',{text:fam.name}),el('div',{class:'row',style:'gap:8px'},copyBtn(inviteLink(fam)),el('a',{class:'btnlink',href:X.be.folderUrl(fam.id),target:'_blank',rel:'noopener',text:'Open folder'}))),
+      el('div',{class:'tablewrap'},el('table',null,el('thead',null,el('tr',null,el('th',{text:'Person'}),el('th',{text:'Role'}),el('th',{text:'Added'}),el('th'))),tb))));});
+  if(!isAdmin)return;
+  // new family
+  const fn=el('input',{type:'text',placeholder:'e.g. Kumar family (Chennai)'});const fb=el('button',{type:'submit',text:'Create family'});
+  const ff=el('form',{class:'panel grid',style:'gap:10px'},el('h2',{text:'Create a family'}),el('p',{class:'small muted',style:'margin:0',text:'Each family gets its own folder, documents, dates, health records and money tracker. Nobody sees another family\'s records unless they are added to it.'}),el('div',{class:'row',style:'gap:10px;align-items:end'},el('label',{class:'f'},'Family name',fn),fb));
+  ff.addEventListener('submit',async e=>{e.preventDefault();if(!fn.value.trim())return;fb.disabled=true;try{const fam=await createFamily(fn.value.trim());X.families.push(fam);renderAdmin();renderBar();amsg('Created '+fam.name+'.');}catch(err){amsg(err.message,true);}fb.disabled=false;});
+  box.append(ff);
+  // admins
+  const at=el('tbody');X.registry.admins.forEach(a=>at.append(el('tr',null,el('td',{text:a}),el('td',null,a===X.me.email?el('span',{class:'small muted',text:'You'}):confirmBtn('Remove admin','Press again',async()=>{await removeAdmin(a);renderAdmin();})))));
+  box.append(el('section',{class:'panel grid',style:'gap:8px'},el('h2',{text:'Admins'}),el('p',{class:'small muted',style:'margin:0',text:'Admins can see and manage every family. To add one, use Add a person with the role Admin.'}),el('div',{class:'tablewrap'},el('table',null,at))));
+}
+window.MF_renderAdmin=renderAdmin;
+
+// ---------- boot ----------
+async function signIn(kind){const be=window.MF_BACKENDS[kind];if(!be){gateMsg('This sign-in option is not ready yet.',true);return;}X.be=be;
+  document.querySelectorAll('#gate-signin button').forEach(b=>b.disabled=true);gateMsg('Signing in…');
+  try{X.me=await be.signIn();ls.set('mf-be',kind);if(await resolve())start();}
+  catch(e){gateMsg(e.message||String(e),true);}
+  document.querySelectorAll('#gate-signin button').forEach(b=>b.disabled=false);}
+window.MF_onAuthLost=()=>{$('authlost').hidden=false;};
+document.addEventListener('DOMContentLoaded',()=>{
+  $('go-google').addEventListener('click',()=>signIn('google'));
+  const ms=$('go-ms');if(ms)ms.addEventListener('click',()=>signIn('microsoft'));
+  $('setup-go').addEventListener('click',setupAdmin);
+  $('wait-retry').addEventListener('click',async()=>{showGate('signin');gateMsg('');if(X.be&&X.me&&await resolve().catch(e=>{gateMsg(e.message,true);return false;}))start();});
+  $('wait-out').addEventListener('click',()=>{X.be&&X.be.signOut();location.reload();});
+  $('reconnect').addEventListener('click',async()=>{try{await X.be.reconnect();$('authlost').hidden=true;}catch(e){}});
+  if(/join=/.test(location.hash))$('gate-lede').textContent='You have been invited to a family on MyFamily. Sign in with the email address the invite was sent to.';
+  showGate('signin');
+});
+})();
