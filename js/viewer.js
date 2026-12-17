@@ -94,5 +94,26 @@ function crop(file){return new Promise(resolve=>{
       out.toBlob(b=>{if(!b){done(file);return;}const name=file.name.replace(/\.[^.]+$/,'')+'.jpg';done(new File([b],name,{type:'image/jpeg'}));},'image/jpeg',.9);});
   };img.src=url;});}
 
+
+// ---------- preview inside a document card: tabs for Front / Back / pages, flip between sides ----------
+function inline(files,title){
+  const tabs=el('div',{class:'ip-tabs',role:'tablist'}),face=el('div',{class:'ip-face'}),card=el('div',{class:'ip-card'},face),
+    box=el('div',{class:'ip'},tabs,card,el('div',{class:'ip-hint small muted',text:'Tap the picture to open it full screen.'}));
+  let pages=null,cur=-1,loading=false;
+  async function build(){if(pages||loading)return;loading=true;pages=[];face.replaceChildren(el('div',{class:'ip-msg',text:'Loading…'}));
+    for(const f of files){try{const b=await blobOf(f);
+      if(isPdf(f)){const lib=await loadPdf();const pdf=await lib.getDocument({data:await b.arrayBuffer()}).promise;for(let n=1;n<=pdf.numPages;n++)pages.push({f,tab:pdf.numPages>1?((f.label&&!/^All pages$|^Page/.test(f.label)?f.label+' ':'')+'Page '+n):(f.label&&f.label!=='All pages'?f.label:'Page'),pdf,n});}
+      else pages.push({f,tab:f.label||'Image',url:URL.createObjectURL(b)});}catch(e){pages.push({f,tab:f.label||f.name,err:'Could not open'});}}
+    tabs.replaceChildren(...pages.map((p,k)=>{const t=el('button',{type:'button',role:'tab',class:'ip-tab',text:p.tab});t.addEventListener('click',()=>show(k,true));return t;}));
+    tabs.hidden=pages.length<2;loading=false;show(0,false);}
+  async function show(k,flip){if(!pages||!pages.length)return;if(k===cur)return;const p=pages[k];const prevCur=cur;cur=k;
+    [...tabs.children].forEach((t,j)=>{t.classList.toggle('on',j===k);t.setAttribute('aria-selected',String(j===k));});
+    let node;if(p.err)node=el('div',{class:'ip-msg',text:p.err});else if(p.url)node=el('img',{src:p.url,alt:p.tab});else{node=await renderPdf(p,700);}
+    node.addEventListener&&node.addEventListener('click',()=>view(files,files.indexOf(p.f),title));
+    if(flip&&prevCur>=0&&!matchMedia('(prefers-reduced-motion: reduce)').matches){card.classList.remove('flip');void card.offsetWidth;card.classList.add('flip');setTimeout(()=>face.replaceChildren(node),180);}
+    else face.replaceChildren(node);}
+  if('IntersectionObserver' in window){const io=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){io.disconnect();build();}},{rootMargin:'200px'});io.observe(box);}else build();
+  return box;}
+window.MF_inline=inline;
 window.MF_view=view;window.MF_crop=crop;window.MF_defaultLabel=defaultLabel;window.MF_LABELS=LABELS;window.MF_isPdf=isPdf;
 })();
