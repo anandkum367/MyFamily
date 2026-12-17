@@ -116,9 +116,13 @@
         <label class="f">Last name <input type="text" id="mb-last" autocomplete="off" style="width:140px"></label>
         <label class="f">Relation <select id="mb-rel"><option>Self</option><option>Spouse</option><option>Son</option><option>Daughter</option><option>Father</option><option>Mother</option><option>Brother</option><option>Sister</option><option>Other</option></select></label>
         <label class="f">Birth date <input type="date" id="mb-dob"></label>
+        <label class="f">Time of birth <input type="time" id="mb-tob"></label>
         <label class="f">Age <output id="mb-age" class="mb-age">–</output></label>
         <label class="f">Blood group <select id="mb-blood"><option value="">Not known</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select></label>
         <label class="f" style="flex:1 1 280px">Address <input type="text" id="mb-addr" autocomplete="off" placeholder="Street, city, province, postal code" style="width:100%"></label>
+        <label class="f">Gothram <input type="text" id="mb-gothram" autocomplete="off" placeholder="e.g. Bharadwaja" style="width:150px"></label>
+        <label class="f">Rashi <select id="mb-rashi"><option value="">Not set</option><option>Mesha (Aries)</option><option>Vrishabha (Taurus)</option><option>Mithuna (Gemini)</option><option>Karka (Cancer)</option><option>Simha (Leo)</option><option>Kanya (Virgo)</option><option>Tula (Libra)</option><option>Vrischika (Scorpio)</option><option>Dhanu (Sagittarius)</option><option>Makara (Capricorn)</option><option>Kumbha (Aquarius)</option><option>Meena (Pisces)</option></select></label>
+        <label class="f">Nakshatram <select id="mb-nak"><option value="">Not set</option><option>Ashwini</option><option>Bharani</option><option>Krittika</option><option>Rohini</option><option>Mrigashira</option><option>Ardra (Thiruvathirai)</option><option>Punarvasu</option><option>Pushya (Poosam)</option><option>Ashlesha (Ayilyam)</option><option>Magha</option><option>Purva Phalguni (Pooram)</option><option>Uttara Phalguni (Uthiram)</option><option>Hasta</option><option>Chitra</option><option>Swati</option><option>Vishakha</option><option>Anuradha</option><option>Jyeshtha (Kettai)</option><option>Mula</option><option>Purva Ashadha (Pooradam)</option><option>Uttara Ashadha (Uthiradam)</option><option>Shravana (Thiruvonam)</option><option>Dhanishta (Avittam)</option><option>Shatabhisha (Sadayam)</option><option>Purva Bhadrapada (Poorattathi)</option><option>Uttara Bhadrapada (Uthirattathi)</option><option>Revati</option></select></label>
         <label class="f">Height (cm) <input type="number" id="mb-height" min="30" max="250" step="0.1" inputmode="decimal" style="width:100px"></label>
         <label class="f">Weight (kg) <input type="number" id="mb-weight" min="1" max="300" step="0.1" inputmode="decimal" style="width:100px"></label>
         <label class="f" style="flex:1 1 280px">Identification marks <input type="text" id="mb-marks" autocomplete="off" placeholder="e.g. Mole on left cheek; scar on right knee" style="width:100%"></label>
@@ -632,7 +636,7 @@
 </div>
 </div>
 <div id="authlost" class="authlost" hidden><span>Your sign-in has expired.</span><button type="button" id="reconnect">Reconnect</button></div>
-<script>window.MF_VER='4';</script>
+<script>window.MF_VER='5';</script>
 <script src="js/google.js?v=2"></script>
 <script src="js/store.js?v=1"></script>
 <script src="js/shell.js?v=2"></script>
