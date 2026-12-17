@@ -21,6 +21,7 @@ function msg(id,t,bad){const m=$(id);if(!m)return;m.textContent=t||'';m.classNam
 function armed(btn,label,fn){if(window.MF_CAN_DELETE===false){btn.hidden=true;return;}btn.addEventListener('click',()=>{if(btn.dataset.armed!=='1'){btn.dataset.armed='1';const t=btn.textContent;btn.textContent=label;setTimeout(()=>{btn.dataset.armed='';btn.textContent=t;},4000);return;}btn.dataset.armed='';fn();});}
 
 const DOC_TYPES=['Passport','PR card','Citizenship certificate','Visa or permit','Driver\'s licence','Health card (OHIP)','SIN letter','Aadhaar','PAN card','Voter ID','Birth certificate','Marriage certificate','Car registration','Car insurance','Home or tenant insurance','Life insurance','Health insurance','Lease or rental agreement','Property papers','Will','Degree or marksheet','School report','Course or certificate','Vaccination card','Medical report','Bank account','Credit card','Tax return or notice','Warranty or receipt','Other'];
+const noRem=d=>String(d.remind)==='0';
 const CATS=[['id','Identification documents',['Passport','PR card','Citizenship certificate','Visa or permit',"Driver's licence",'Health card (OHIP)','SIN letter','Aadhaar','PAN card','Voter ID','Birth certificate','Marriage certificate']],['edu','Education documents',['Degree or marksheet','School report','Course or certificate']],['vax','Vaccination documents',['Vaccination card']],['med','Medical documents',['Medical report','Health insurance']]];
 const catOf=t=>{const c=CATS.find(c=>c[2].includes(t));return c?c[0]:'';};
 const DATE_KINDS=[['bill','Bill due date'],['renewal','Renewal'],['birthday','Birthday'],['anniversary','Anniversary'],['appointment','Appointment'],['other','Other']];
@@ -44,7 +45,7 @@ function occs(it,from,to){const out=[];if(!it.date)return out;
   return out;}
 function agenda(from,to){const A=[];const W=F.who;const mine=m=>!W||!m||m===W;
   Object.entries(F.dates).forEach(([id,it])=>{if(it.deleted||!mine(it.member))return;occs(it,from,to).forEach(d=>A.push({key:'d|'+id+'|'+d,src:'date',id,date:d,title:it.title,kind:it.kind,member:it.member,amount:it.amount,done:!!(it.done&&it.done[d]),phone:it.phone,year:parse(it.date).getFullYear()}));});
-  Object.entries(F.docs).forEach(([id,d])=>{if(d.deleted||!d.expiry||!mine(d.member))return;if(d.expiry>=from&&d.expiry<=to)A.push({key:'x|'+id,src:'doc',id,date:d.expiry,title:(d.title||d.type)+' expires',kind:'renewal',member:d.member,done:d.doneExpiry===d.expiry});});
+  Object.entries(F.docs).forEach(([id,d])=>{if(d.deleted||!d.expiry||noRem(d)||!mine(d.member))return;if(d.expiry>=from&&d.expiry<=to)A.push({key:'x|'+id,src:'doc',id,date:d.expiry,title:(d.title||d.type)+' expires',kind:'renewal',member:d.member,done:d.doneExpiry===d.expiry});});
   F.members.forEach(m=>{if(!m.dob||!mine(m.id))return;occs({date:m.dob,repeat:'yearly'},from,to).forEach(d=>{const age=parse(d).getFullYear()-parse(m.dob).getFullYear();A.push({key:'b|'+m.id+'|'+d,src:'member',id:m.id,date:d,title:m.name+'\u2019s birthday'+(age>0?' ('+age+')':''),kind:'birthday',member:m.id,done:!!(m.done&&m.done[d])});});});
   return A.sort((a,b)=>a.date.localeCompare(b.date)||a.title.localeCompare(b.title));}
 async function tick(a,val){if(!F.db||!F.canWrite)return;
@@ -82,12 +83,12 @@ function renderHome(){const t=today();
   if(!due.length)box.append(el('p',{class:'muted',style:'margin:0',text:F.loaded?(Object.keys(F.dates).length||F.members.length||Object.keys(F.docs).length?'Nothing overdue and nothing due in the next 7 days.':'Nothing here yet. Start with Family, then add documents and dates.'):'Loading…'}));
   const more=agenda(addDays(t,8),addDays(t,90));$('hm-more-sum').textContent='Show more dates ('+more.length+' in the next 3 months)';$('hm-more').replaceChildren(...more.map(a=>agendaRow(a)));$('hm-more-wrap').hidden=!more.length;
   const bd=agenda(t,addDays(t,60)).filter(a=>a.kind==='birthday'||a.kind==='anniversary');$('hm-bdays').replaceChildren(...(bd.length?bd.slice(0,8).map(a=>agendaRow(a)):[el('p',{class:'muted small',style:'margin:0',text:'None in the next 60 days. Add birth dates under Family, or add birthdays and anniversaries of relatives and friends under Dates.'})]));
-  const ren=Object.entries(F.docs).filter(([,d])=>!d.deleted&&d.expiry&&(!F.who||d.member===F.who)&&daysTo(d.expiry)<=(+d.remind||60)&&d.doneExpiry!==d.expiry).sort((a,b)=>a[1].expiry.localeCompare(b[1].expiry));
+  const ren=Object.entries(F.docs).filter(([,d])=>!d.deleted&&d.expiry&&(!F.who||d.member===F.who)&&!noRem(d)&&daysTo(d.expiry)<=(+d.remind||60)&&d.doneExpiry!==d.expiry).sort((a,b)=>a[1].expiry.localeCompare(b[1].expiry));
   $('hm-docs').replaceChildren(...(ren.length?ren.map(([id,d])=>agendaRow({key:'x|'+id,src:'doc',id,date:d.expiry,title:(d.title||d.type)+(daysTo(d.expiry)<0?' expired':' expires'),kind:'renewal',member:d.member,done:false})):[el('p',{class:'muted small',style:'margin:0',text:'Nothing to renew soon.'})]));
   // section widgets
   const wb=$('hm-widgets');if(wb){wb.replaceChildren();const mine=d=>!d.deleted&&(!F.who||d.member===F.who);
     const H=Object.values(F.health).filter(h=>!h.deleted&&(!F.who||h.member===F.who));
-    const W=(key,title,items,extra,href,addKind)=>{const exp=items.filter(d=>d.expiry&&daysTo(d.expiry)<=(+d.remind||60)&&d.doneExpiry!==d.expiry).length;
+    const W=(key,title,items,extra,href,addKind)=>{const exp=items.filter(d=>d.expiry&&!noRem(d)&&daysTo(d.expiry)<=(+d.remind||60)&&d.doneExpiry!==d.expiry).length;
       const a=el('a',{class:'widget',href,'data-cat':key},el('div',{class:'w-t',text:title}),el('div',{class:'w-n',text:String(items.length+(extra||0))}),el('div',{class:'small '+(exp?'bad':'muted'),text:exp?exp+' expiring or expired':(items.length+(extra||0)?'All current':'None added yet')}));
       a.addEventListener('click',()=>{F.cat=href==='#docs'?key:'';});
       const add=el('a',{class:'btnlink','data-add':addKind,href:addKind==='health'?'#health':'#docs',text:'+ Add'});add.addEventListener('click',e=>{e.stopPropagation();setTimeout(()=>{if(addKind==='health')openHealthForm(null);else openDocForm(null);},50);});
@@ -149,7 +150,7 @@ $('mb-new').addEventListener('click',()=>{resetMember();$('mb-form').hidden=fals
 $('dc-type').replaceChildren(...DOC_TYPES.map(t=>new Option(t,t)));
 function openDocForm(id){if(!F.members.length){location.hash='#members';alertBar('Add a family member first.');return;}F.editDoc=id||null;const d=id?F.docs[id]:{};
   $('dc-form-h').textContent=id?'Edit document':'Add document';fillMemberSelects();$('dc-member').value=d.member||F.who||F.members[0].id;$('dc-type').value=d.type||'Passport';
-  $('dc-title').value=d.title||'';$('dc-name').value=d.nameOn||'';$('dc-last4').value=d.last4||'';$('dc-issued').value=d.issued||'';$('dc-expiry').value=d.expiry||'';$('dc-remind').value=String(d.remind||60);$('dc-notes').value=d.notes||'';
+  $('dc-title').value=d.title||'';$('dc-name').value=d.nameOn||'';$('dc-last4').value=d.last4||'';$('dc-issued').value=d.issued||'';$('dc-expiry').value=d.expiry||'';$('dc-remind').value=d.remind==null||d.remind===''?'0':String(d.remind);$('dc-notes').value=d.notes||'';
   F.pendDoc=[...(d.files||[])];fileChips(F.pendDoc,$('dc-files'),true);$('dc-form').hidden=false;$('dc-member').focus();}
 $('dc-new').addEventListener('click',()=>openDocForm(null));
 $('dc-cancel').addEventListener('click',()=>{$('dc-form').hidden=true;});
@@ -163,7 +164,7 @@ function renderDocs(){const q=$('dc-q').value.trim().toLowerCase();const list=$(
   const cf=$('dc-catf');if(cf){const c=CATS.find(c=>c[0]===F.cat);cf.hidden=!c;if(c){cf.replaceChildren(el('span',{text:'Showing '+c[1].toLowerCase()+' only. '}),el('button',{type:'button',class:'ghost small',text:'Show all documents'}));cf.lastChild.addEventListener('click',()=>{F.cat='';renderDocs();});}}
   const rows=Object.entries(F.docs).filter(([,d])=>!d.deleted&&(!F.who||d.member===F.who)&&(!F.cat||catOf(d.type)===F.cat)&&(!q||[d.type,d.title,d.nameOn,d.notes,memName(d.member)].join(' ').toLowerCase().includes(q)))
     .sort((a,b)=>memName(a[1].member).localeCompare(memName(b[1].member))||a[1].type.localeCompare(b[1].type));
-  rows.forEach(([id,d])=>{const n=d.expiry?daysTo(d.expiry):null;const st=n==null?null:n<0?['over','Expired '+fmtD(d.expiry)]:n<=(+d.remind||60)?['soon','Expires '+fmtD(d.expiry)+' ('+when(n)+')']:['ok','Valid to '+fmtD(d.expiry)];
+  rows.forEach(([id,d])=>{const n=d.expiry?daysTo(d.expiry):null;const st=n==null?null:n<0?['over','Expired '+fmtD(d.expiry)]:!noRem(d)&&n<=(+d.remind||60)?['soon','Expires '+fmtD(d.expiry)+' ('+when(n)+')']:['ok','Valid to '+fmtD(d.expiry)];
     const ed=el('button',{type:'button',class:'ghost small',text:'Edit'});ed.disabled=!F.canWrite;ed.addEventListener('click',()=>openDocForm(id));
     const del=el('button',{type:'button',class:'ghost small',text:'Delete'});del.disabled=!F.canWrite;armed(del,'Press again to delete',async()=>{try{await F.db.doc('fdocs/'+id).delete();await dropAssets(d.files);delete F.docs[id];render('docs');}catch(e){alertBar('Could not delete: '+(e.message||e.code));}});
     const fb=el('div',{class:'row',style:'gap:6px'});fileChips(d.files||[],fb,false);
