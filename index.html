@@ -110,12 +110,14 @@
     <div class="panel grid" style="gap:10px">
       <h2>Family members</h2>
       <p class="muted small" style="margin:0;max-width:75ch">The people whose documents, dates and health records you keep. Set them up once. A birth date here shows up on Home as a birthday reminder.</p>
-      <div class="tablewrap"><table><thead><tr><th>Name</th><th>Relation</th><th>Birth date</th><th>Blood group</th><th class="n">Documents</th><th class="n">Health records</th><th></th></tr></thead><tbody id="mb-body"></tbody></table></div>
+      <div class="tablewrap"><table><thead><tr><th>Name and address</th><th>Relation</th><th>Birth date</th><th>Blood group</th><th class="n">Documents</th><th class="n">Health records</th><th></th></tr></thead><tbody id="mb-body"></tbody></table></div>
       <form id="mb-form" class="row" style="gap:8px;align-items:end">
-        <label class="f">Name <input type="text" id="mb-name" required style="width:160px"></label>
+        <label class="f">First name <input type="text" id="mb-first" required autocomplete="off" style="width:140px"></label>
+        <label class="f">Last name <input type="text" id="mb-last" autocomplete="off" style="width:140px"></label>
         <label class="f">Relation <select id="mb-rel"><option>Self</option><option>Spouse</option><option>Son</option><option>Daughter</option><option>Father</option><option>Mother</option><option>Brother</option><option>Sister</option><option>Other</option></select></label>
         <label class="f">Birth date <input type="date" id="mb-dob"></label>
         <label class="f">Blood group <select id="mb-blood"><option value="">Not known</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select></label>
+        <label class="f" style="flex:1 1 280px">Address <input type="text" id="mb-addr" autocomplete="off" placeholder="Street, city, province, postal code" style="width:100%"></label>
         <button type="submit" id="mb-save">Add member</button><button type="button" class="ghost" id="mb-cancel" hidden>Cancel</button>
         <span class="small muted" id="mb-msg" aria-live="polite"></span>
       </form>
@@ -625,7 +627,7 @@
 </div>
 </div>
 <div id="authlost" class="authlost" hidden><span>Your sign-in has expired.</span><button type="button" id="reconnect">Reconnect</button></div>
-<script>window.MF_VER='1';</script>
+<script>window.MF_VER='3';</script>
 <script src="js/google.js?v=2"></script>
 <script src="js/store.js?v=1"></script>
 <script src="js/shell.js?v=2"></script>
