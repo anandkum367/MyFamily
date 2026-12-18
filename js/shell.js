@@ -50,7 +50,7 @@ async function start(){
   if(window.MF_LOCK){$('gate').hidden=true;await window.MF_LOCK.gate(X.me.email,()=>{X.be.signOut();ls.del('mf-be');location.hash='';location.reload();});}
   const want=ls.get('mf-fam');X.fam=X.families.find(f=>f.id===want)||X.families[0];ls.set('mf-fam',X.fam.id);
   const myRole=X.role==='admin'?'admin':(X.fam.users.find(u=>u.email===X.me.email)||{}).role||'member';X.famRole=myRole;
-  window.MF_ROLE=myRole;window.MF_CAN_DELETE=myRole!=='member';document.body.dataset.role=myRole;
+  window.MF_FAM_NAME=X.fam.name;  window.MF_ROLE=myRole;window.MF_CAN_DELETE=myRole!=='member';document.body.dataset.role=myRole;
   window.MF_fileUrl=f=>X.be.fileUrl(f.id);
   window.MF_fetchFile=f=>X.be.blob(f.id);
   const store=window.MF_createStore({be:X.be,folderId:X.fam.id,role:myRole,email:X.me.email,name:X.me.name});
