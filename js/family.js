@@ -261,8 +261,12 @@ function renderDates(){const kf=$('dt-kindf').value;const b=$('dt-body');b.repla
   rows.forEach(([id,d,nx])=>{const n=nx?daysTo(nx):null;const ed=el('button',{type:'button',class:'ghost small',text:'Edit'});ed.disabled=!F.canWrite;ed.addEventListener('click',()=>openDateForm(id));
     const del=el('button',{type:'button',class:'ghost small',text:'Delete'});del.disabled=!F.canWrite;armed(del,'Press again',async()=>{try{await F.db.doc('fdates/'+id).delete();delete F.dates[id];render('dates');}catch(e){alertBar('Could not delete: '+(e.message||e.code));}});
     const a={src:'date',id,date:nx||d.date,title:d.title,kind:d.kind,amount:d.amount};
-    b.append(el('tr',null,el('td',null,el('div',{text:nx?fmtDM(nx):fmtD(d.date)}),n!=null?el('div',{class:'small '+(n<0?'bad':n<=7?'warn':'muted'),text:when(n)}):null),el('td',null,el('b',{text:d.title}),d.notes?el('div',{class:'small muted',text:d.notes}):null),el('td',{text:KIND_L[d.kind]||d.kind}),el('td',{text:d.member?memName(d.member):'Whole family'}),
+    b.append(el('tr',{'data-next':nx||'9'},el('td',null,el('div',{text:nx?fmtDM(nx):fmtD(d.date)}),n!=null?el('div',{class:'small '+(n<0?'bad':n<=7?'warn':'muted'),text:when(n)}):null),el('td',null,el('b',{text:d.title}),d.notes?el('div',{class:'small muted',text:d.notes}):null),el('td',{text:KIND_L[d.kind]||d.kind}),el('td',{text:d.member?memName(d.member):'Whole family'}),
       el('td',{text:d.repeat==='monthly'?'Monthly':d.repeat==='yearly'?'Yearly':'Once'}),el('td',{class:'n',text:d.amount?money(d.amount):''}),el('td',null,el('span',{class:'row',style:'gap:4px;flex-wrap:nowrap'},el('a',{class:'small',href:gcal(a),target:'_blank',rel:'noopener',text:'Google Calendar'}),ed,del))));});
+  F.members.filter(m=>m.dob&&(!kf||kf==='birthday')&&(!F.who||m.id===F.who)).forEach(m=>{const it={date:m.dob,repeat:'yearly'};const nx=nextOcc(it);const n=nx?daysTo(nx):null;const age=nx?parse(nx).getFullYear()-parse(m.dob).getFullYear():0;
+    const tr=el('tr',{'data-next':nx||'9'},el('td',null,el('div',{text:nx?fmtDM(nx):fmtD(m.dob)}),n!=null?el('div',{class:'small '+(n<=7?'warn':'muted'),text:when(n)}):null),el('td',null,el('b',{text:m.name+'\u2019s birthday'+(age>0?' ('+age+')':'')}),el('div',{class:'small muted',text:'Born '+fmtD(m.dob)+' · change it under Family'})),el('td',{text:'Birthday'}),el('td',{text:m.name}),el('td',{text:'Yearly'}),el('td',{class:'n'}),
+      el('td',null,el('a',{class:'small',href:gcal({src:'member',id:m.id,date:nx||m.dob,title:m.name+'\u2019s birthday',kind:'birthday'}),target:'_blank',rel:'noopener',text:'Google Calendar'})));
+    const after=[...b.children].find(r=>(r.dataset.next||'9')>(nx||'9'));b.insertBefore(tr,after||null);rows.push(null);});
   if(!rows.length)b.append(el('tr',null,el('td',{colspan:'7',class:'muted',text:F.loaded?'No dates yet. Press + Add date, or add bills from the list below.':'Loading…'})));
   // suggestions from statements
   const sg=window.MF_bills?window.MF_bills():[];const have=new Set(Object.values(F.dates).filter(d=>!d.deleted).map(d=>d.src).filter(Boolean));const sb=$('dt-sugg');sb.replaceChildren();
@@ -270,8 +274,37 @@ function renderDates(){const kf=$('dt-kindf').value;const b=$('dt-body');b.repla
     add.addEventListener('click',async()=>{const t=today();const d=parse(t);let due=new Date(d.getFullYear(),d.getMonth(),Math.min(s.day,28));if(ymd(due)<t)due=new Date(d.getFullYear(),d.getMonth()+1,Math.min(s.day,28));
       const id=nid('dt');const rec={title:s.name,kind:'bill',member:'',date:ymd(due),repeat:'monthly',amount:Math.round(s.amount),phone:'',notes:'From statements: '+s.cat,done:{},src:s.key,createdAt:new Date().toISOString()};try{await F.db.doc('fdates/'+id).set(rec);F.dates[id]=rec;render('dates');}catch(e){alertBar('Could not save: '+(e.message||e.code));}});
     sb.append(el('tr',null,el('td',null,el('b',{text:s.name})),el('td',{text:s.cat}),el('td',{class:'n',text:String(s.day)}),el('td',{class:'n',text:money(s.amount)}),el('td',{class:'n',text:String(s.months)}),el('td',null,add)));});
-  $('dt-sugg-wrap').hidden=!sb.children.length;$('dt-new').disabled=!F.canWrite;}
+  $('dt-sugg-wrap').hidden=!sb.children.length;$('dt-new').disabled=!F.canWrite;renderFound();}
 $('dt-kindf').addEventListener('change',()=>renderDates());
+// birthdays and anniversaries read from saved documents
+const MON={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+function docDate(v){v=String(v||'').trim();if(/x/i.test(v.slice(0,5)))return null;let y,m,d,r;const ok=()=>y>1900&&y<2100&&m>=1&&m<=12&&d>=1&&d<=new Date(y,m,0).getDate()?y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0'):null;
+  if(r=v.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/)){y=+r[1];m=+r[2];d=+r[3];return ok();}
+  if(r=v.match(/^(\d{4})[-\/. ]([A-Za-z]{3})[A-Za-z]*[-\/. ](\d{1,2})/)){y=+r[1];m=MON[r[2].toLowerCase()];d=+r[3];return ok();}
+  if(r=v.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})/)){d=+r[1];m=+r[2];y=+r[3];if(m>12&&d<=12){const t=d;d=m;m=t;}return ok();}
+  if(r=v.match(/^(\d{1,2})(?:st|nd|rd|th)?[-\/. ]+([A-Za-z]{3})[A-Za-z]*[-\/., ]+(\d{4})/)){d=+r[1];m=MON[r[2].toLowerCase()];y=+r[3];return ok();}
+  if(r=v.match(/^([A-Za-z]{3})[A-Za-z]*[ .]+(\d{1,2}),?\s+(\d{4})/)){m=MON[r[1].toLowerCase()];d=+r[2];y=+r[3];return ok();}
+  return null;}
+function vote(arr){const c={};arr.forEach(x=>{c[x.date]=c[x.date]||{date:x.date,n:0,from:[]};c[x.date].n++;if(!c[x.date].from.includes(x.from))c[x.date].from.push(x.from);});return Object.values(c).sort((a,b)=>b.n-a.n)[0]||null;}
+function foundDates(){const out=[];const docs=Object.values(F.docs).filter(d=>!d.deleted);
+  F.members.forEach(m=>{const c=[];docs.filter(d=>d.member===m.id).forEach(d=>(d.details||[]).forEach(([k,v])=>{if(/^(date of birth|dob|birth date|born on)$/i.test(String(k).trim())){const x=docDate(v);if(x)c.push({date:x,from:d.title||d.type});}}));
+    const best=vote(c);if(!best||best.date===m.dob)return;out.push({key:'dob|'+m.id,kind:'birthday',member:m,date:best.date,from:best.from,title:m.name+'\u2019s birthday',note:m.dob?'Family list has '+fmtD(m.dob):''});});
+  const an={};docs.filter(d=>/marriage|wedding/i.test(d.type||'')).forEach(d=>(d.details||[]).forEach(([k,v])=>{if(/(date of marriage|marriage date|married on|wedding date|marriage in effect|date of wedding)/i.test(k)){const x=docDate(v);if(x){(an[x]=an[x]||{date:x,members:[],from:[]});if(d.member&&!an[x].members.includes(d.member))an[x].members.push(d.member);if(!an[x].from.includes(d.title||d.type))an[x].from.push(d.title||d.type);}}}));
+  const md=x=>x.slice(5);const have=Object.values(F.dates).filter(d=>!d.deleted&&d.kind==='anniversary');
+  Object.values(an).forEach(a=>{if(have.some(d=>d.src==='anniv|'+a.date||md(d.date)===md(a.date)))return;const names=a.members.map(id=>(F.members.find(m=>m.id===id)||{}).first||memName(id)).filter(Boolean);
+    out.push({key:'anniv|'+a.date,kind:'anniversary',date:a.date,from:a.from,title:(names.length?names.join(' and ')+'\u2019s ':'')+'wedding anniversary',note:''});});
+  return out;}
+async function addFound(f){if(f.kind==='birthday'){F.members=F.members.map(m=>m.id===f.member.id?{...m,dob:f.date}:m);await saveMembers();}
+  else{const id=nid('dt');const rec={title:f.title,kind:'anniversary',member:'',date:f.date,repeat:'yearly',amount:0,phone:'',notes:'From '+f.from.join(', '),done:{},src:f.key,createdAt:new Date().toISOString()};await F.db.doc('fdates/'+id).set(rec);F.dates[id]=rec;}}
+function renderFound(){const b=$('dt-found');if(!b)return;const L=foundDates();b.replaceChildren();
+  L.forEach(f=>{const add=el('button',{type:'button',class:'ghost small',text:f.kind==='birthday'?(f.member.dob?'Use this date':'Add birthday'):'Add anniversary'});add.disabled=!F.canWrite||!F.db;
+    add.addEventListener('click',async()=>{add.disabled=true;try{await addFound(f);render('dates');}catch(e){add.disabled=false;alertBar('Could not save: '+(e.message||e.code));}});
+    b.append(el('tr',null,el('td',null,el('b',{text:f.title}),f.note?el('div',{class:'small warn',text:f.note}):null),el('td',{text:fmtD(f.date)}),el('td',{class:'small muted',text:f.from.join(', ')}),el('td',null,add)));});
+  $('dt-found-wrap').hidden=!L.length;$('dt-found-all').disabled=!F.canWrite||!F.db||!L.some(f=>!(f.kind==='birthday'&&f.member.dob));}
+$('dt-found-all').addEventListener('click',async()=>{const L=foundDates().filter(f=>!(f.kind==='birthday'&&f.member.dob));$('dt-found-all').disabled=true;let n=0;
+  try{const bd=L.filter(f=>f.kind==='birthday');if(bd.length){F.members=F.members.map(m=>{const f=bd.find(x=>x.member.id===m.id);return f?{...m,dob:f.date}:m;});await saveMembers();n+=bd.length;}
+    for(const f of L.filter(f=>f.kind!=='birthday')){await addFound(f);n++;}msg('dt-found-msg','Added '+n+(n===1?' date':' dates'));}catch(e){msg('dt-found-msg','Could not save: '+(e.message||e.code),true);}render('dates');});
+
 function csvCell(v){v=v==null?'':String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
 async function saveCsv(name,rows,msgEl){const data=rows.map(r=>r.map(csvCell).join(',')).join('\n');if(!F.dl){alertBar('Downloads are not available in this view.');return;}try{await F.dl.save({filename:name,data});}catch(e){if(e&&e.code!=='declined')alertBar('Could not save the file: '+(e.message||e.code));}}
 $('dt-csv').addEventListener('click',()=>saveCsv('myfamily-dates.csv',[['Title','Kind','For','Date','Repeats','Next','Amount','Notes'],...Object.values(F.dates).filter(d=>!d.deleted).map(d=>[d.title,KIND_L[d.kind]||d.kind,d.member?memName(d.member):'Whole family',d.date,d.repeat,nextOcc(d)||'',d.amount||'',d.notes||''])]));

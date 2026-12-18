@@ -210,6 +210,12 @@
       </form>
       <div class="tablewrap"><table><thead><tr><th>Next</th><th>What</th><th>Kind</th><th>For</th><th>Repeats</th><th class="n">Amount</th><th></th></tr></thead><tbody id="dt-body"></tbody></table></div>
     </div>
+    <div class="panel grid" style="gap:8px" id="dt-found-wrap" hidden>
+      <h2>Birthdays and anniversaries found in your documents</h2>
+      <p class="muted small" style="margin:0;max-width:75ch">Dates read from birth certificates, passports, ID cards and marriage certificates already saved under Documents. Birth dates go on the family member, so the birthday repeats every year and shows on Home.</p>
+      <div class="row"><button type="button" id="dt-found-all">Add all</button><span class="small muted" id="dt-found-msg" aria-live="polite"></span></div>
+      <div class="tablewrap"><table><thead><tr><th>What</th><th>Date</th><th>Found in</th><th></th></tr></thead><tbody id="dt-found"></tbody></table></div>
+    </div>
     <div class="panel grid" style="gap:8px" id="dt-sugg-wrap">
       <h2>Bills found in your statements</h2>
       <p class="muted small" style="margin:0;max-width:75ch">Regular bills from the Money side, with the day of the month they usually leave your account. Add the ones you want reminders for.</p>
@@ -657,7 +663,7 @@
 </div>
 </div>
 <div id="authlost" class="authlost" hidden><span>Your sign-in has expired.</span><button type="button" id="reconnect">Reconnect</button></div>
-<script>window.MF_VER='20';</script>
+<script>window.MF_VER='21';</script>
 <script src="js/google.js?v=3"></script>
 <script src="js/store.js?v=1"></script>
 <script src="js/viewer.js?v=2"></script>
