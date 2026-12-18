@@ -1,1 +1,1 @@
-window.MF_VER='25';
+window.MF_VER='26';
