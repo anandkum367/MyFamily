@@ -206,6 +206,13 @@ function renderDocs(){const q=$('dc-q').value.trim().toLowerCase();const list=$(
     .sort((a,b)=>grpIdx(a[1].type)-grpIdx(b[1].type)||typIdx(a[1].type)-typIdx(b[1].type)||memName(a[1].member).localeCompare(memName(b[1].member))||String(b[1].issued||'').localeCompare(String(a[1].issued||'')));
   // group chips: show one group or all
   const counts={};rows.forEach(([,d])=>{const g=DGROUPS[grpIdx(d.type)][0];counts[g]=(counts[g]||0)+1;});
+  // person tabs: one per family member
+  let pt=$('dc-ptabs');if(!pt){pt=el('div',{id:'dc-ptabs',class:'ptabs',role:'tablist','aria-label':'Family members'});list.before(pt);}
+  const all=Object.values(F.docs).filter(d=>!d.deleted);const pc={};all.forEach(d=>{pc[d.member]=(pc[d.member]||0)+1;});
+  const ptab=(id,label,n)=>{const on=(F.who||'')===id;const b=el('button',{type:'button',role:'tab',class:'ptab'+(on?' on':''),'aria-selected':String(on)},el('span',{text:label}),el('span',{class:'ptab-n',text:String(n||0)}));
+    b.addEventListener('click',()=>{F.who=id;try{localStorage.setItem('mf-who',F.who);}catch(_){}document.querySelectorAll('select.mf-who').forEach(x=>x.value=id);F.grp='';renderDocs();});return b;};
+  pt.replaceChildren(ptab('','Everyone',all.length),...F.members.map(m=>ptab(m.id,m.first||m.name,pc[m.id])));
+  const wl=$('dc-who');if(wl&&wl.closest('label'))wl.closest('label').hidden=F.members.length>0;
   let gf=$('dc-grpf');if(!gf){gf=el('div',{id:'dc-grpf',class:'row dgchips',role:'group','aria-label':'Document groups'});list.before(gf);}
   if(F.grp&&!counts[F.grp])F.grp='';
   const chip=(g,label,n)=>{const b=el('button',{type:'button',class:'dgchip'+(F.grp===g?' on':''),text:label+(n!=null?' '+n:'')});b.setAttribute('aria-pressed',String(F.grp===g));b.addEventListener('click',()=>{F.grp=g;renderDocs();});return b;};

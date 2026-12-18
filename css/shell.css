@@ -122,3 +122,11 @@ body[data-role="member"] #v-upload .drop{display:none}
 .dgchip.on{background:var(--accent,#0f766e);border-color:var(--accent,#0f766e);color:#fff}
 .dgrp{grid-column:1/-1;margin:14px 0 0;font-size:15px;padding-bottom:4px;border-bottom:2px solid var(--accent-soft,#d8efe9)}
 .dgrp:first-child{margin-top:0}
+
+/* person tabs on Documents */
+.ptabs{display:flex;gap:2px;overflow-x:auto;border-bottom:2px solid var(--line,#cfd8d6);margin:4px 0 12px;scrollbar-width:thin}
+.ptab{font:inherit;font-weight:600;font-size:14px;padding:9px 16px;border:0;border-bottom:3px solid transparent;margin-bottom:-2px;background:transparent;color:var(--muted,#667);cursor:pointer;white-space:nowrap;display:flex;gap:6px;align-items:center;border-radius:8px 8px 0 0}
+.ptab:hover{background:var(--accent-soft,#e3f3ef)}
+.ptab.on{color:var(--accent,#0f766e);border-bottom-color:var(--accent,#0f766e);background:var(--accent-soft,#e3f3ef)}
+.ptab-n{font-size:11px;padding:1px 7px;border-radius:999px;background:var(--line,#dde5e3);color:inherit}
+.ptab.on .ptab-n{background:var(--accent,#0f766e);color:#fff}
