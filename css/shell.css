@@ -130,3 +130,10 @@ body[data-role="member"] #v-upload .drop{display:none}
 .ptab.on{color:var(--accent,#0f766e);border-bottom-color:var(--accent,#0f766e);background:var(--accent-soft,#e3f3ef)}
 .ptab-n{font-size:11px;padding:1px 7px;border-radius:999px;background:var(--line,#dde5e3);color:inherit}
 .ptab.on .ptab-n{background:var(--accent,#0f766e);color:#fff}
+
+/* document sections */
+.dsec{grid-column:1/-1;margin:18px 0 0;font-size:17px;color:var(--accent,#0f766e)}
+.dsec:first-child{margin-top:0}
+h4.dgrp{font-size:14px;margin:6px 0 0;color:inherit}
+.dgchip.empty{opacity:.6}
+.empty-sec{grid-column:1/-1;padding:18px;border:1px dashed var(--line,#cfd8d6);border-radius:12px;text-align:center}
