@@ -46,7 +46,8 @@ async function setupAdmin(){const name=$('setup-family').value.trim()||'My famil
 async function createFamily(name){const f=await X.be.mkdir('MyFamily - '+name,X.root.id,{mfFamily:'1'});const fam={id:f.id,name,users:[{email:X.me.email,name:X.me.name,role:'super',addedAt:new Date().toISOString()}],rolesFile:null};await writeRoles(fam);return fam;}
 
 // ---------- start the app ----------
-function start(){
+async function start(){
+  if(window.MF_LOCK){$('gate').hidden=true;await window.MF_LOCK.gate(X.me.email,()=>{X.be.signOut();ls.del('mf-be');location.hash='';location.reload();});}
   const want=ls.get('mf-fam');X.fam=X.families.find(f=>f.id===want)||X.families[0];ls.set('mf-fam',X.fam.id);
   const myRole=X.role==='admin'?'admin':(X.fam.users.find(u=>u.email===X.me.email)||{}).role||'member';X.famRole=myRole;
   window.MF_ROLE=myRole;window.MF_CAN_DELETE=myRole!=='member';document.body.dataset.role=myRole;
@@ -61,7 +62,7 @@ function start(){
 function renderBar(){const bar=$('whobar');bar.replaceChildren();
   if(X.families.length>1){const sel=el('select',{'aria-label':'Family',id:'fam-switch'});X.families.forEach(f=>sel.append(new Option(f.name,f.id,false,f.id===X.fam.id)));sel.addEventListener('change',()=>{ls.set('mf-fam',sel.value);location.reload();});bar.append(sel);}
   else bar.append(el('span',{class:'fam-name',text:X.fam.name}));
-  bar.append(el('span',{class:'role-badge',text:ROLE_L[X.famRole]||X.famRole}),el('span',{class:'who',text:X.me.email}),el('button',{type:'button',class:'ghost small',text:'Sign out',onclick:()=>{X.be.signOut();ls.del('mf-be');location.hash='';location.reload();}}));
+  bar.append(el('span',{class:'role-badge',text:ROLE_L[X.famRole]||X.famRole}),el('span',{class:'who',text:X.me.email}),window.MF_LOCK?el('button',{type:'button',class:'ghost small',text:'Lock',title:'Lock MyFamily now',onclick:()=>window.MF_LOCK.lockNow()}):null,el('button',{type:'button',class:'ghost small',text:'Sign out',onclick:()=>{X.be.signOut();ls.del('mf-be');location.hash='';location.reload();}}));
   const nav=document.querySelector('a[data-view="admin"]');if(nav)nav.textContent=X.famRole==='admin'?'Admin':'Users';
   if(nav&&X.famRole==='member')nav.remove();
 }
