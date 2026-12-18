@@ -591,6 +591,11 @@
 
   <!-- UPLOAD -->
   <section id="v-upload" class="grid" hidden>
+    <div class="panel grid" style="gap:10px" id="mi-wrap" hidden>
+      <h2>Bring in money data from a file</h2>
+      <p class="muted" style="margin:0;max-width:70ch">Load a MyFamily money file (accounts, monthly transactions, budget and savings settings). Months already saved here for the same account are replaced; everything else is kept.</p>
+      <div class="row"><input type="file" id="mi-f" accept=".json,application/json"><button type="button" id="mi-go" disabled>Import</button><span class="small muted" id="mi-msg" aria-live="polite"></span></div>
+    </div>
     <div class="panel grid" style="gap:14px">
       <h2>Add a statement</h2>
       <p class="muted" style="margin:0;max-width:70ch">Download the transactions as a CSV file from your bank's website (usually Accounts, then Download or Export, then CSV). Pick the account, then drop the file here. Nothing is saved until you press Save.</p>
@@ -663,7 +668,7 @@
 </div>
 </div>
 <div id="authlost" class="authlost" hidden><span>Your sign-in has expired.</span><button type="button" id="reconnect">Reconnect</button></div>
-<script>window.MF_VER='23';</script>
+<script>window.MF_VER='24';</script>
 <script src="js/google.js?v=3"></script>
 <script src="js/store.js?v=1"></script>
 <script src="js/viewer.js?v=2"></script>

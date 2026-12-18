@@ -35,6 +35,7 @@ function createStore(ctx){
     update(v){return write(c,d=>{if(d[id]===undefined){const e=new Error('Record not found');e.code='not_found';throw e;}d[id]={...d[id],...clone(v)};});},
     delete(){return write(c,d=>{delete d[id];});}};}
   function collRef(c){const q={limit:()=>q,where:()=>q,orderBy:()=>q,doc:id=>docRef(c+'/'+id),
+    setMany(obj){return write(c,d=>{Object.entries(obj||{}).forEach(([id,v])=>{d[id]=clone(v);});});},
     onSnapshot(cb,err){const fire=()=>cb(snapColl(c));coll(c).subs.add(fire);ensure(c).then(fire,e=>err&&err(e));startPoll();return()=>coll(c).subs.delete(fire);},
     async get(){await ensure(c);return snapColl(c);}};return q;}
   const db={collection:collRef,doc:docRef};

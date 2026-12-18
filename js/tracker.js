@@ -154,7 +154,7 @@ function renderOverview(){
   $('k-rate').textContent=rate==null?'':'Savings rate '+(rate*100).toFixed(1)+'% (goal 15 to 20%)';
   $('k-unk').textContent=money(unk)+(spend?' · '+Math.round(unk/spend*100)+'%':'');
   $('k-inr').textContent=money(inr,'INR');
-  $('lede').textContent=rows.length?(pm.length>1?`${mk(pm[0])} to ${mk(pm[pm.length-1])}: `:`${mkLong(pm[0])}: `)+`spent ${money(spend)}, earned ${money(inc)}, `+(saved>=0?`saved ${money(saved)}`:`overspent by ${money(-saved)}`)+(rate!=null?` (${(rate*100).toFixed(1)}%).`:'.'):'No transactions yet. Add a statement to get started.';
+  $('lede').textContent=rows.length?(pm.length>1?`${mk(pm[0])} to ${mk(pm[pm.length-1])}: `:`${mkLong(pm[0])}: `)+`spent ${money(spend)}, earned ${money(inc)}, `+(saved>=0?`saved ${money(saved)}`:`overspent by ${money(-saved)}`)+(rate!=null?` (${(rate*100).toFixed(1)}%).`:'.'):(Object.keys(S.batches).length?'No transactions in this period. Pick another period above.':'No transactions yet. Go to Add statements to add a statement or import a MyFamily money file.');
   drawMonthly(rows);drawCats(cad.filter(r=>r.t==='exp'),pm.length);renderBudgets(cad.filter(r=>r.t==='exp'),pm.length);
 }
 function drawMonthly(rows){
@@ -1095,6 +1095,19 @@ window.MF_bills=()=>{const FIX=['Rent','Electricity','Gas / heating','Water','Wa
   const med=a=>{a=[...a].sort((x,y)=>x-y);return a.length?a[Math.floor(a.length/2)]:0;};
   return Object.values(g).map(o=>{const months=new Set(o.rows.map(r=>r.month));return{key:o.key,name:o.name,cat:o.cat,months:months.size,day:med(o.rows.map(r=>+String(r.d).slice(8,10)||1)),amount:Math.round(med(o.rows.map(r=>r.a))*100)/100};}).filter(b=>b.months>=3).sort((a,b)=>a.day-b.day);};
 
+// ---------- import a money file ----------
+let MI=null;
+$('mi-f').addEventListener('change',async()=>{MI=null;$('mi-go').disabled=true;const f=$('mi-f').files[0];if(!f)return;
+  try{const j=JSON.parse(await f.text());if(j.format!=='myfamily-money'||!j.collections)throw new Error('This is not a MyFamily money file.');
+    const c=j.collections,n=k=>Object.keys(c[k]||{}).length;const ms=Object.values(c.batches||{}).map(b=>b.month).filter(Boolean).sort();
+    MI=j;$('mi-msg').className='small muted';$('mi-msg').textContent=n('accounts')+' accounts, '+n('batches')+' account-months'+(ms.length?' ('+mkLong(ms[0])+' to '+mkLong(ms[ms.length-1])+')':'')+', '+n('receipts')+' receipts, '+n('settings')+' settings. Press Import.';$('mi-go').disabled=!S.canWrite;}
+  catch(e){$('mi-msg').className='small bad';$('mi-msg').textContent=e.message||'Could not read the file.';}});
+$('mi-go').addEventListener('click',async()=>{if(!MI||!S.db)return;$('mi-go').disabled=true;$('mi-msg').className='small muted';$('mi-msg').textContent='Importing…';
+  try{const C=MI.collections;for(const k of ['accounts','batches','receipts','invoices','settings']){const docs=C[k];if(!docs||!Object.keys(docs).length)continue;if(k==='settings'){delete docs.family;}
+      const ref=S.db.collection(k);if(ref.setMany)await ref.setMany(docs);else for(const [id,v] of Object.entries(docs))await S.db.doc(k+'/'+id).set(v);}
+    $('mi-msg').className='small ok';$('mi-msg').textContent='Imported. Open Overview to see it.';MI=null;$('mi-f').value='';}
+  catch(e){$('mi-msg').className='small bad';$('mi-msg').textContent='Could not import: '+(e.message||e.code);$('mi-go').disabled=false;}});
+
 // ---------- boot ----------
 try{const p=localStorage.getItem('fmt-period');if(p)S.period=p;const q=localStorage.getItem('fmt-person');if(q)S.person=q;}catch(_){}
 showView();
@@ -1104,6 +1117,7 @@ showView();
   S.db=db;
   try{const user=await window.claude.use('user');if(user){const c=await user.can('data.write');if(c===false){S.canWrite=false;}}}catch(_){}
   if(window.MF_ROLE==='member')S.canWrite=false;
+  $('mi-wrap').hidden=!S.canWrite||window.MF_ROLE==='member';
   db.collection('accounts').onSnapshot(s=>{const a={};s.docs.forEach(d=>a[d.id]=d.data());S.accounts=a;renderAll();},e=>status('Could not load accounts: '+e.message,true));
   db.collection('batches').limit(1000).onSnapshot(s=>{const b={};s.docs.forEach(d=>b[d.id]=d.data());S.batches=b;renderAll();},e=>status('Could not load transactions: '+e.message,true));
   db.collection('receipts').limit(1000).onSnapshot(s=>{const r={};s.docs.forEach(d=>r[d.id]=d.data());S.receipts=r;if(S.view==='bills'||S.view==='transactions')renderAll();},()=>{});
