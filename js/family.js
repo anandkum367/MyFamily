@@ -100,6 +100,11 @@ $('mb-photo-f').addEventListener('change',async()=>{const f=$('mb-photo-f').file
 $('mb-photo-rm').addEventListener('click',()=>{mbPhoto=null;showPhotoPv('',false);});
 const REL_ORDER=['Self','Spouse','Husband','Wife','Son','Daughter','Father','Mother','Brother','Sister'];
 function famOrder(){return [...F.members].sort((a,b)=>{const ra=REL_ORDER.indexOf(a.relation),rb=REL_ORDER.indexOf(b.relation);const A=ra<0?99:ra,B=rb<0?99:rb;if(A!==B)return A-B;return String(a.dob||'9').localeCompare(String(b.dob||'9'));});}
+async function setMemberPhoto(id,file,btn){if(!file||!F.assets)return;btn.disabled=true;btn.textContent='…';
+  try{const blob=await squarePhoto(file);const m=F.members.find(x=>x.id===id);if(!m)return;const prev=m.photo;
+    const r=await F.assets.upload(new File([blob],'photo-'+String(m.first||m.name||'member').toLowerCase()+'.jpg',{type:'image/jpeg'}),{type:'image/jpeg'});
+    PHOTO[r.id]={url:URL.createObjectURL(blob),p:Promise.resolve()};F.members=F.members.map(x=>x.id===id?{...x,photo:{id:r.id,ct:'image/jpeg'}}:x);await saveMembers();if(prev&&prev.id)dropAssets([prev]);render(F.view||'home');}
+  catch(e){alertBar('Could not save the photo: '+(e.message||e.code));btn.disabled=false;btn.textContent='📷';}}
 function renderFamCards(){const box=$('hm-family');if(!box)return;box.replaceChildren();const t=today();
   const fam=window.MF_FAM_NAME||'';$('hm-fam-h').textContent=fam?fam+' family':'Our family';
   const L=famOrder();$('hm-fam-sub').textContent=F.members.length?F.members.length+(F.members.length===1?' member':' members')+' · tap a card to see their documents':'Add your family under Family to see them here.';
@@ -111,7 +116,10 @@ function renderFamCards(){const box=$('hm-family');if(!box)return;box.replaceChi
     const facts=[['Nakshatram',m.nak,'f-nak'],['Rashi',m.rashi,'f-rashi'],['Gothram',m.gothram,'f-goth'],['Blood group',m.blood,'f-blood'],['Time of birth',tob,'f-tob']];
     const chips=el('dl',{class:'fc-facts'},...facts.map(([k,v,c])=>el('div',{class:'ff '+c+(v?'':' empty')},el('dt',{text:k}),el('dd',{text:v||'–'}))));
     const warn=ren?el('span',{class:'chip c-warn',text:'⏰ '+ren+' to renew'}):null;
-    const card=el('a',{class:'fam-card',href:'#docs',style:'--mc:var(--'+pal[ci]+')'},el('div',{class:'fc-band'}),avatarEl(m,'xl'),
+    const av=el('div',{class:'fc-av'},avatarEl(m,'xl'));
+    if(F.canWrite&&F.assets){const cam=el('button',{type:'button',class:'fc-cam',title:(m.photo&&m.photo.id?'Change ':'Add ')+m.name+'\u2019s photo','aria-label':(m.photo&&m.photo.id?'Change ':'Add ')+m.name+'\u2019s photo',text:'📷'});
+      cam.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();const inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.addEventListener('change',()=>setMemberPhoto(m.id,inp.files[0],cam));inp.click();});av.append(cam);}
+    const card=el('a',{class:'fam-card',href:'#docs',style:'--mc:var(--'+pal[ci]+')'},el('div',{class:'fc-band'}),av,
       el('div',{class:'fc-body'},el('div',{class:'fc-name',text:m.name}),m.relation?el('span',{class:'fc-rel',text:m.relation}):null,
         el('div',{class:'fc-age',text:m.dob?'Age '+(ageOf(m.dob)||'–')+' · Born '+fmtD(m.dob):'Birth date not added'}),bday?el('div',{class:'fc-bday',text:'🎂 '+bday}):null,chips,warn));
     card.addEventListener('click',()=>{F.who=m.id;F.cat='';try{localStorage.setItem('mf-who',F.who);}catch(_){}});
