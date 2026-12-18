@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a7be0"/><stop offset=".55" stop-color="#2556c4"/><stop offset="1" stop-color="#18379a"/></linearGradient>
+<radialGradient id="l" cx=".32" cy=".55" r=".5"><stop offset="0" stop-color="#7fb4ff" stop-opacity=".55"/><stop offset="1" stop-color="#7fb4ff" stop-opacity="0"/></radialGradient></defs>
+<rect width="1600" height="1000" fill="url(#g)"/><rect width="1600" height="1000" fill="url(#l)"/>
+<path d="M520 1010C330 880 170 760 170 570c0-115 90-200 200-200 72 0 120 36 150 92 30-56 78-92 150-92 110 0 200 85 200 200 0 190-160 310-350 440z" fill="#8cbcff" fill-opacity=".30"/>
+<g fill="#ffd54a"><path d="M120 140l7 18 18 7-18 7-7 18-7-18-18-7 18-7z"/><path d="M930 110l5 13 13 5-13 5-5 13-5-13-13-5 13-5z"/><path d="M1480 820l6 15 15 6-15 6-6 15-6-15-15-6 15-6z"/></g>
+<g fill="#ff8fbf"><path d="M1010 300c-10-8-18-15-18-23 0-6 5-10 10-10 4 0 6 2 8 5 2-3 4-5 8-5 5 0 10 4 10 10 0 8-8 15-18 23z"/><path d="M90 860c-8-7-15-12-15-19 0-5 4-9 9-9 3 0 5 2 6 4 1-2 3-4 6-4 5 0 9 4 9 9 0 7-7 12-15 19z"/></g>
+<g fill="#7ef0b0"><path d="M1530 120c-8-7-15-12-15-19 0-5 4-9 9-9 3 0 5 2 6 4 1-2 3-4 6-4 5 0 9 4 9 9 0 7-7 12-15 19z"/><path d="M760 520c-7-6-12-10-12-16 0-4 3-8 8-8 2 0 4 1 5 3 1-2 3-3 5-3 4 0 8 4 8 8 0 6-5 10-12 16z"/></g>
+<g fill="#fff" fill-opacity=".5"><circle cx="300" cy="260" r="3"/><circle cx="1180" cy="200" r="2.5"/><circle cx="1350" cy="520" r="3"/><circle cx="660" cy="180" r="2"/><circle cx="1240" cy="900" r="2.5"/></g>
+</svg>
