@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
 <style>:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}*,*::before,*::after{box-sizing:inherit}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
 <link rel="stylesheet" href="css/app.css?v=1">
-<link rel="stylesheet" href="css/shell.css?v=7">
+<link rel="stylesheet" href="css/shell.css?v=8">
 </head>
 <body>
 <main id="gate" class="gate">
@@ -154,8 +154,13 @@
     <div class="panel grid" style="gap:10px">
       <div class="row" style="justify-content:space-between;align-items:end">
         <div><h2>Documents</h2><p class="muted small" style="margin:4px 0 0;max-width:75ch">IDs, licences, insurance, certificates and property papers, each with its scans and expiry date. Store the full number for IDs like passport, Aadhaar or PAN. For bank accounts and credit cards, only the last 4 digits are kept. Never enter a CVV or PIN.</p></div>
-        <div class="row" style="gap:8px"><label class="f" for="dc-who">Person <select id="dc-who" class="mf-who"></select></label><label class="f" for="dc-q">Search <input type="search" id="dc-q" placeholder="e.g. passport"></label><button type="button" id="dc-new">+ Add document</button></div>
+        <div class="row" style="gap:8px"><label class="f" for="dc-who">Person <select id="dc-who" class="mf-who"></select></label><label class="f" for="dc-q">Search <input type="search" id="dc-q" placeholder="e.g. passport"></label><button type="button" id="dc-new">+ Add document</button><button type="button" class="ghost" id="dc-import" title="Add documents from a MyFamily import file">Import</button><input type="file" id="dc-import-f" accept=".json,application/json" hidden></div>
         <div id="dc-catf" class="row small muted" style="gap:8px;align-items:center" hidden></div>
+      </div>
+      <div id="dc-imp" class="panel inset grid" style="gap:10px" hidden>
+        <h3 id="dc-imp-h">Import documents</h3>
+        <div id="dc-imp-list" class="small"></div>
+        <div class="row" style="gap:8px;align-items:end"><label class="f">Add them for <select id="dc-imp-member" class="mf-member"></select></label><button type="button" id="dc-imp-go">Import</button><button type="button" class="ghost" id="dc-imp-cancel">Cancel</button><span class="small muted" id="dc-imp-msg" aria-live="polite"></span></div>
       </div>
       <form id="dc-form" class="panel inset grid" style="gap:10px" hidden>
         <h3 id="dc-form-h">Add document</h3>
@@ -171,6 +176,7 @@
           <label class="f">Expires on <input type="date" id="dc-expiry"></label>
           <label class="f">Remind me <select id="dc-remind"><option value="0" selected>No reminder</option><option value="30">30 days before</option><option value="60">60 days before</option><option value="90">90 days before</option><option value="180">6 months before</option></select></label>
           <label class="f" style="flex:1;min-width:200px">Notes <input type="text" id="dc-notes"></label>
+          <label class="f" style="flex-basis:100%">Other details, one per line as Label: value <textarea id="dc-details" rows="4" placeholder="Place of issue: Mumbai&#10;Date of birth: 1974-07-16"></textarea></label>
         </div>
         <div class="grid" style="gap:6px"><span class="small muted">Scans or photos (PDF or images, up to 20 MB each)</span><div id="dc-files" class="row" style="gap:6px"></div><input type="file" id="dc-file" accept="application/pdf,image/*" multiple></div>
         <div class="row"><button type="submit" id="dc-save">Save document</button><button type="button" class="ghost" id="dc-cancel">Cancel</button><span class="small muted" id="dc-msg" aria-live="polite"></span></div>
@@ -651,7 +657,7 @@
 </div>
 </div>
 <div id="authlost" class="authlost" hidden><span>Your sign-in has expired.</span><button type="button" id="reconnect">Reconnect</button></div>
-<script>window.MF_VER='10';</script>
+<script>window.MF_VER='11';</script>
 <script src="js/google.js?v=3"></script>
 <script src="js/store.js?v=1"></script>
 <script src="js/viewer.js?v=2"></script>
