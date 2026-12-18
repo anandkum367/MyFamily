@@ -198,3 +198,4 @@ body.mf-locked #app,body.mf-away #app{visibility:hidden}
   .gate-card{margin-top:0;width:auto;justify-self:stretch;margin-left:max(14px,env(safe-area-inset-left,0px));margin-right:max(14px,env(safe-area-inset-right,0px))}
 }
 .signin .soon{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);margin-left:4px}
+:root{--mf-shell:1}
