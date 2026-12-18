@@ -107,10 +107,13 @@ function renderFamCards(){const box=$('hm-family');if(!box)return;box.replaceChi
   L.forEach(m=>{const ci=F.members.indexOf(m)%pal.length;const nd=Object.values(F.docs).filter(d=>!d.deleted&&d.member===m.id).length;
     const ren=Object.values(F.docs).filter(d=>!d.deleted&&d.member===m.id&&d.expiry&&!noRem(d)&&daysTo(d.expiry)<=(+d.remind||60)&&d.doneExpiry!==d.expiry).length;
     let bday=null;if(m.dob){const nx=occs({date:m.dob,repeat:'yearly'},t,addDays(t,370))[0];if(nx){const n=daysTo(nx);const turns=parse(nx).getFullYear()-parse(m.dob).getFullYear();bday=n===0?'Birthday today! 🎉':'Turns '+turns+' on '+fmtDM(nx)+(n<=30?' · in '+n+(n===1?' day':' days'):'');}}
-    const chips=el('div',{class:'fc-chips'},m.blood?el('span',{class:'chip c-blood',text:'🩸 '+m.blood}):null,el('span',{class:'chip c-docs',text:'📄 '+nd+(nd===1?' document':' documents')}),ren?el('span',{class:'chip c-warn',text:'⏰ '+ren+' to renew'}):null,m.rashi?el('span',{class:'chip c-astro',text:'✨ '+m.rashi}):null);
+    const tob=m.tob?new Date('2000-01-01T'+m.tob).toLocaleTimeString('en-CA',{hour:'numeric',minute:'2-digit'}):'';
+    const facts=[['Nakshatram',m.nak,'f-nak'],['Rashi',m.rashi,'f-rashi'],['Gothram',m.gothram,'f-goth'],['Blood group',m.blood,'f-blood'],['Time of birth',tob,'f-tob']];
+    const chips=el('dl',{class:'fc-facts'},...facts.map(([k,v,c])=>el('div',{class:'ff '+c+(v?'':' empty')},el('dt',{text:k}),el('dd',{text:v||'–'}))));
+    const warn=ren?el('span',{class:'chip c-warn',text:'⏰ '+ren+' to renew'}):null;
     const card=el('a',{class:'fam-card',href:'#docs',style:'--mc:var(--'+pal[ci]+')'},el('div',{class:'fc-band'}),avatarEl(m,'xl'),
       el('div',{class:'fc-body'},el('div',{class:'fc-name',text:m.name}),m.relation?el('span',{class:'fc-rel',text:m.relation}):null,
-        el('div',{class:'fc-age',text:m.dob?'Age '+(ageOf(m.dob)||'–')+' · Born '+fmtD(m.dob):'Birth date not added'}),bday?el('div',{class:'fc-bday',text:'🎂 '+bday}):null,chips));
+        el('div',{class:'fc-age',text:m.dob?'Age '+(ageOf(m.dob)||'–')+' · Born '+fmtD(m.dob):'Birth date not added'}),bday?el('div',{class:'fc-bday',text:'🎂 '+bday}):null,chips,warn));
     card.addEventListener('click',()=>{F.who=m.id;F.cat='';try{localStorage.setItem('mf-who',F.who);}catch(_){}});
     box.append(card);});
   if(!L.length)box.append(el('a',{class:'fam-card empty',href:'#members'},el('div',{class:'fc-body'},el('div',{class:'fc-name',text:'+ Add your first family member'}))));}

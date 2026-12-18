@@ -231,3 +231,10 @@ body.mf-locked #app,body.mf-away #app{visibility:hidden}
 .mb-photo-pv{flex:none;width:88px;height:88px;border-radius:50%;background:var(--bg) center/cover no-repeat;border:2px dashed var(--line)}
 .mb-photo-pv.has-photo{border:3px solid var(--accent)}
 @media (max-width:560px){.fam-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.avatar.xl{width:72px;height:72px;font-size:24px}.fc-band{height:48px;margin-bottom:-36px}.fc-name{font-size:15px}.fc-age{font-size:12px}.fc-bday{font-size:12px}.hm-banner h2{font-size:23px}}
+.fc-facts{margin:4px 0 0;width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;text-align:left}
+.fc-facts .ff{border-radius:10px;padding:6px 9px;background:color-mix(in srgb,var(--fc) 11%,var(--panel));border:1px solid color-mix(in srgb,var(--fc) 30%,transparent);min-width:0}
+.fc-facts .ff:last-child:nth-child(odd){grid-column:1/-1}
+.fc-facts dt{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--fc);font-weight:600}
+.fc-facts dd{margin:1px 0 0;font-size:13.5px;font-weight:600;overflow-wrap:anywhere}
+.fc-facts .ff.empty dd{color:var(--muted);font-weight:400}
+.f-nak{--fc:#6a4fc7}.f-rashi{--fc:#1f7ab8}.f-goth{--fc:#2e9e4f}.f-blood{--fc:#d1495b}.f-tob{--fc:#e07a1f}
