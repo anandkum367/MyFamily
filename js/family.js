@@ -197,11 +197,21 @@ $('dc-imp-go').addEventListener('click',async()=>{if(!IMP||!F.db)return;if(!F.as
       await F.db.doc('fdocs/'+id).set(rec);F.docs[id]=rec;n++;}
     msg('dc-imp-msg','Imported '+n+' documents'+(skip?', skipped '+skip+' already there':'')+'.');IMP=null;render('docs');setTimeout(()=>{$('dc-imp').hidden=true;},2500);}
   catch(e){msg('dc-imp-msg','Stopped after '+n+' documents: '+(e.message||e.code)+'. Import the same file again to finish; finished ones are skipped.',true);$('dc-imp-go').disabled=false;}});
+const DGROUPS=[['Passports and visas',['Passport','Visa or permit','PR card','Citizenship certificate']],['Identity cards',['Aadhaar','PAN card','Voter ID','SIN letter']],['Certificates',['Birth certificate','Marriage certificate']],['Driving and car',["Driver's licence",'Car registration','Car insurance']],['Health',['Health card (OHIP)','Vaccination card','Medical report','Health insurance','Life insurance']],['Education',['Degree or marksheet','School report','Course or certificate']],['Home and property',['Lease or rental agreement','Property papers','Home or tenant insurance','Will']],['Money and tax',['Bank account','Credit card','Tax return or notice']],['Other',[]]];
+function typIdx(t){const g=DGROUPS[grpIdx(t)][1];const i=g.indexOf(t);return i<0?99:i;}
+function grpIdx(t){const i=DGROUPS.findIndex(g=>g[1].includes(t));return i<0?DGROUPS.length-1:i;}
 function renderDocs(){const q=$('dc-q').value.trim().toLowerCase();const list=$('dc-list');list.replaceChildren();
   const cf=$('dc-catf');if(cf){const c=CATS.find(c=>c[0]===F.cat);cf.hidden=!c;if(c){cf.replaceChildren(el('span',{text:'Showing '+c[1].toLowerCase()+' only. '}),el('button',{type:'button',class:'ghost small',text:'Show all documents'}));cf.lastChild.addEventListener('click',()=>{F.cat='';renderDocs();});}}
   const rows=Object.entries(F.docs).filter(([,d])=>!d.deleted&&(!F.who||d.member===F.who)&&(!F.cat||catOf(d.type)===F.cat)&&(!q||[d.type,d.title,d.nameOn,d.notes,d.number,memName(d.member),...(d.details||[]).flat()].join(' ').toLowerCase().includes(q)))
-    .sort((a,b)=>memName(a[1].member).localeCompare(memName(b[1].member))||a[1].type.localeCompare(b[1].type));
-  rows.forEach(([id,d])=>{const n=d.expiry?daysTo(d.expiry):null;const st=n==null?null:n<0?['over','Expired '+fmtD(d.expiry)]:!noRem(d)&&n<=(+d.remind||60)?['soon','Expires '+fmtD(d.expiry)+' ('+when(n)+')']:['ok','Valid to '+fmtD(d.expiry)];
+    .sort((a,b)=>grpIdx(a[1].type)-grpIdx(b[1].type)||typIdx(a[1].type)-typIdx(b[1].type)||memName(a[1].member).localeCompare(memName(b[1].member))||String(b[1].issued||'').localeCompare(String(a[1].issued||'')));
+  // group chips: show one group or all
+  const counts={};rows.forEach(([,d])=>{const g=DGROUPS[grpIdx(d.type)][0];counts[g]=(counts[g]||0)+1;});
+  let gf=$('dc-grpf');if(!gf){gf=el('div',{id:'dc-grpf',class:'row dgchips',role:'group','aria-label':'Document groups'});list.before(gf);}
+  if(F.grp&&!counts[F.grp])F.grp='';
+  const chip=(g,label,n)=>{const b=el('button',{type:'button',class:'dgchip'+(F.grp===g?' on':''),text:label+(n!=null?' '+n:'')});b.setAttribute('aria-pressed',String(F.grp===g));b.addEventListener('click',()=>{F.grp=g;renderDocs();});return b;};
+  gf.replaceChildren(...(rows.length>1?[chip('','All',rows.length),...DGROUPS.filter(g=>counts[g[0]]).map(g=>chip(g[0],g[0],counts[g[0]]))]:[]));
+  let lastG=null;
+  rows.filter(([,d])=>!F.grp||DGROUPS[grpIdx(d.type)][0]===F.grp).forEach(([id,d])=>{const g=DGROUPS[grpIdx(d.type)][0];if(g!==lastG){lastG=g;list.append(el('h3',{class:'dgrp',text:g+' ('+counts[g]+')'}));}const n=d.expiry?daysTo(d.expiry):null;const st=n==null?null:n<0?['over','Expired '+fmtD(d.expiry)]:!noRem(d)&&n<=(+d.remind||60)?['soon','Expires '+fmtD(d.expiry)+' ('+when(n)+')']:['ok','Valid to '+fmtD(d.expiry)];
     const ed=el('button',{type:'button',class:'ghost small',text:'Edit'});ed.disabled=!F.canWrite;ed.addEventListener('click',()=>openDocForm(id));
     const del=el('button',{type:'button',class:'ghost small',text:'Delete'});del.disabled=!F.canWrite;armed(del,'Press again to delete',async()=>{try{await F.db.doc('fdocs/'+id).delete();await dropAssets(d.files);delete F.docs[id];render('docs');}catch(e){alertBar('Could not delete: '+(e.message||e.code));}});
     const fb=el('div',{class:'row',style:'gap:6px'});fileChips(d.files||[],fb,false,(d.title||d.type)+' · '+memName(d.member));const pv=(d.files||[]).length&&window.MF_inline?window.MF_inline(d.files,(d.title||d.type)+' · '+memName(d.member)):null;

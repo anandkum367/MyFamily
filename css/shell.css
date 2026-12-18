@@ -115,3 +115,10 @@ body[data-role="member"] #v-upload .drop{display:none}
 .dkv dd{margin:0;overflow-wrap:anywhere}
 .dkv-box summary{cursor:pointer;color:var(--accent,#0f766e);font-weight:600;margin-top:4px}
 #dc-details{width:100%;font:inherit}
+
+/* document groups */
+.dgchips{gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.dgchip{font:inherit;font-size:13px;padding:5px 12px;border-radius:999px;border:1px solid var(--line,#cfd8d6);background:transparent;color:inherit;cursor:pointer}
+.dgchip.on{background:var(--accent,#0f766e);border-color:var(--accent,#0f766e);color:#fff}
+.dgrp{grid-column:1/-1;margin:14px 0 0;font-size:15px;padding-bottom:4px;border-bottom:2px solid var(--accent-soft,#d8efe9)}
+.dgrp:first-child{margin-top:0}
