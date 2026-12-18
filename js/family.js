@@ -177,6 +177,8 @@ function detailsBox(rows){if(!rows||!rows.length)return null;const dl=el('dl',{c
   return dl;}
 // ---------- import: a MyFamily import file holds documents with their details and cropped scans ----------
 let IMP=null;
+// an earlier import may have saved a type this version did not know yet as 'Other'; re-importing moves it
+function fixType(d){if(!d.key||!DOC_TYPES.includes(d.type)||d.type==='Other')return null;const ex=Object.entries(F.docs).filter(([,x])=>x.importKey===d.key&&x.type==='Other');return ex.length?ex:null;}
 function b64Blob(b64,type){const bin=atob(b64);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type});}
 $('dc-import').addEventListener('click',()=>$('dc-import-f').click());
 $('dc-import-f').addEventListener('change',async()=>{const f=$('dc-import-f').files[0];$('dc-import-f').value='';if(!f)return;
@@ -184,17 +186,18 @@ $('dc-import-f').addEventListener('change',async()=>{const f=$('dc-import-f').fi
   fillMemberSelects();const want=String(IMP.member||'').toLowerCase();const m=F.members.find(m=>(m.first||m.name||'').toLowerCase()===want)||F.members.find(m=>(m.name||'').toLowerCase().includes(want));if(m)$('dc-imp-member').value=m.id;
   const have=new Set(Object.values(F.docs).map(d=>d.importKey).filter(Boolean));
   $('dc-imp-h').textContent='Import '+IMP.docs.length+' documents';
-  $('dc-imp-list').replaceChildren(el('ul',{style:'margin:0;padding-left:18px'},...IMP.docs.map(d=>el('li',{text:(d.title||d.type)+(d.files&&d.files.length?' · '+d.files.length+(d.files.length>1?' pictures':' picture'):'')+(have.has(d.key)?' (already imported, will be skipped)':'')}))));
+  $('dc-imp-list').replaceChildren(el('ul',{style:'margin:0;padding-left:18px'},...IMP.docs.map(d=>el('li',{text:(d.title||d.type)+(d.files&&d.files.length?' · '+d.files.length+(d.files.length>1?' pictures':' picture'):'')+(have.has(d.key)?(fixType(d)?' (already imported, will be moved to '+d.type+')':' (already imported, will be skipped)'):'')}))));
   msg('dc-imp-msg','');$('dc-imp-go').disabled=false;$('dc-imp').hidden=false;$('dc-imp').scrollIntoView({block:'nearest'});});
 $('dc-imp-cancel').addEventListener('click',()=>{$('dc-imp').hidden=true;IMP=null;});
 $('dc-imp-go').addEventListener('click',async()=>{if(!IMP||!F.db)return;if(!F.assets){msg('dc-imp-msg','File storage is not available.',true);return;}
   const member=$('dc-imp-member').value;const have=new Set(Object.values(F.docs).map(d=>d.importKey).filter(Boolean));$('dc-imp-go').disabled=true;let n=0,skip=0;
-  try{for(const d of IMP.docs){if(have.has(d.key)){skip++;continue;}msg('dc-imp-msg','Saving '+(d.title||d.type)+'…');const files=[];
+  let moved=0;
+  try{for(const d of IMP.docs){if(have.has(d.key)){const ex=fixType(d);if(ex){for(const [k,x] of ex){x.type=d.type;x.updatedAt=new Date().toISOString();await F.db.doc('fdocs/'+k).set(x);moved++;}}else skip++;continue;}msg('dc-imp-msg','Saving '+(d.title||d.type)+'…');const files=[];
       for(const x of d.files||[]){const file=new File([b64Blob(x.data,x.ct)],x.name,{type:x.ct});const r=await F.assets.upload(file,{type:x.ct});files.push({id:r.id,name:x.name,ct:r.contentType,size:r.sizeBytes,label:x.label||''});}
       const id=nid('doc');const now=new Date().toISOString();
       const rec={member,type:DOC_TYPES.includes(d.type)?d.type:'Other',title:d.title||'',nameOn:d.nameOn||'',last4:'',number:d.number||'',issued:d.issued||'',expiry:d.expiry||'',remind:+(d.remind||0),notes:d.notes||'',details:(d.details||[]).slice(0,40),files,doneExpiry:'',importKey:d.key||'',createdAt:now,updatedAt:now};
       await F.db.doc('fdocs/'+id).set(rec);F.docs[id]=rec;n++;}
-    msg('dc-imp-msg','Imported '+n+' documents'+(skip?', skipped '+skip+' already there':'')+'.');IMP=null;render('docs');setTimeout(()=>{$('dc-imp').hidden=true;},2500);}
+    msg('dc-imp-msg','Imported '+n+' documents'+(moved?', moved '+moved+' to the right section':'')+(skip?', skipped '+skip+' already there':'')+'.');IMP=null;render('docs');setTimeout(()=>{$('dc-imp').hidden=true;},2500);}
   catch(e){msg('dc-imp-msg','Stopped after '+n+' documents: '+(e.message||e.code)+'. Import the same file again to finish; finished ones are skipped.',true);$('dc-imp-go').disabled=false;}});
 // sections (top level) with sub-groups; section keys match the Home widgets
 const SECT=[['id','Identification',[['Passports and visas',['Passport','Visa or permit','PR card','Citizenship certificate']],['Identity cards',['Aadhaar','PAN card','Voter ID','SIN letter','Health card (OHIP)','Photo']],['Certificates',['Birth certificate','Marriage certificate']],['Driving licences',["Driver's licence"]]]],
