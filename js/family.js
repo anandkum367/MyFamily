@@ -211,7 +211,7 @@ function renderDocs(){const q=$('dc-q').value.trim().toLowerCase();const list=$(
   const cf=$('dc-catf');if(cf)cf.hidden=true;
   if(F.cat&&!SECT.some(x=>x[0]===F.cat))F.cat='';
   const base=Object.entries(F.docs).filter(([,d])=>!d.deleted&&(!F.who||d.member===F.who)&&(!q||[d.type,d.title,d.nameOn,d.notes,d.number,memName(d.member),...(d.details||[]).flat()].join(' ').toLowerCase().includes(q)))
-    .sort((a,b)=>{const A=placeOf(a[1].type),B=placeOf(b[1].type);return A[0]-B[0]||A[1]-B[1]||A[2]-B[2]||memName(a[1].member).localeCompare(memName(b[1].member))||String(b[1].issued||'').localeCompare(String(a[1].issued||''));});
+    .sort((a,b)=>{const A=placeOf(a[1].type),B=placeOf(b[1].type);return A[0]-B[0]||A[1]-B[1]||A[2]-B[2]||memName(a[1].member).localeCompare(memName(b[1].member))||String(b[1].issued||'').localeCompare(String(a[1].issued||''))||String(b[1].title||'').localeCompare(String(a[1].title||''),undefined,{numeric:true});});
   const sc={};base.forEach(([,d])=>{const k=SECT[placeOf(d.type)[0]][0];sc[k]=(sc[k]||0)+1;});
   const rows=base.filter(([,d])=>!F.cat||SECT[placeOf(d.type)[0]][0]===F.cat);
   // person tabs: one per family member
