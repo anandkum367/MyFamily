@@ -90,7 +90,7 @@ function renderHome(){const t=today();
   const box=$('hm-due');box.replaceChildren(...due.map(a=>agendaRow(a)));
   if(!due.length)box.append(el('p',{class:'muted',style:'margin:0',text:F.loaded?(Object.keys(F.dates).length||F.members.length||Object.keys(F.docs).length?'Nothing overdue and nothing due in the next 7 days.':'Nothing here yet. Start with Family, then add documents and dates.'):'Loading…'}));
   const more=agenda(addDays(t,8),addDays(t,90));$('hm-more-sum').textContent='Show more dates ('+more.length+' in the next 3 months)';$('hm-more').replaceChildren(...more.map(a=>agendaRow(a)));$('hm-more-wrap').hidden=!more.length;
-  const bd=agenda(t,addDays(t,60)).filter(a=>a.kind==='birthday'||a.kind==='anniversary');$('hm-bdays').replaceChildren(...(bd.length?bd.slice(0,8).map(a=>agendaRow(a)):[el('p',{class:'muted small',style:'margin:0',text:'None in the next 60 days. Add birth dates under Family, or add birthdays and anniversaries of relatives and friends under Dates.'})]));
+  const bd=agenda(t,addDays(t,365)).filter(a=>a.kind==='birthday'||a.kind==='anniversary');$('hm-bdays').replaceChildren(...(bd.length?bd.slice(0,8).map(a=>agendaRow(a)):[el('p',{class:'muted small',style:'margin:0',text:'None yet. Add birth dates under Family, or add birthdays and anniversaries of relatives and friends under Dates.'})]));
   const ren=Object.entries(F.docs).filter(([,d])=>!d.deleted&&d.expiry&&(!F.who||d.member===F.who)&&!noRem(d)&&daysTo(d.expiry)<=(+d.remind||60)&&d.doneExpiry!==d.expiry).sort((a,b)=>a[1].expiry.localeCompare(b[1].expiry));
   $('hm-docs').replaceChildren(...(ren.length?ren.map(([id,d])=>agendaRow({key:'x|'+id,src:'doc',id,date:d.expiry,title:(d.title||d.type)+(daysTo(d.expiry)<0?' expired':' expires'),kind:'renewal',member:d.member,done:false})):[el('p',{class:'muted small',style:'margin:0',text:'Nothing to renew soon.'})]));
   // section widgets
@@ -183,14 +183,14 @@ function b64Blob(b64,type){const bin=atob(b64);const u=new Uint8Array(bin.length
 $('dc-import').addEventListener('click',()=>$('dc-import-f').click());
 $('dc-import-f').addEventListener('change',async()=>{const f=$('dc-import-f').files[0];$('dc-import-f').value='';if(!f)return;
   try{const j=JSON.parse(await f.text());if(j.format!=='myfamily-docs'||!Array.isArray(j.docs))throw new Error('This is not a MyFamily import file.');IMP=j;}catch(e){alertBar(e.message||'Could not read that file.');return;}
-  fillMemberSelects();const want=String(IMP.member||'').toLowerCase();const m=F.members.find(m=>(m.first||m.name||'').toLowerCase()===want)||F.members.find(m=>(m.name||'').toLowerCase().includes(want));if(m)$('dc-imp-member').value=m.id;
+  fillMemberSelects();const want=String(IMP.member||'').toLowerCase();const m=F.members.find(m=>(m.first||m.name||'').toLowerCase()===want)||F.members.find(m=>(m.name||'').toLowerCase().includes(want));const ims=$('dc-imp-member');if(m)ims.value=m.id;else{ims.prepend(new Option('Choose who these are for'+(want?' ('+IMP.member+' is not under Family)':''),''));ims.value='';}
   const have=new Set(Object.values(F.docs).map(d=>d.importKey).filter(Boolean));
   $('dc-imp-h').textContent='Import '+IMP.docs.length+' documents';
   $('dc-imp-list').replaceChildren(el('ul',{style:'margin:0;padding-left:18px'},...IMP.docs.map(d=>el('li',{text:(d.title||d.type)+(d.files&&d.files.length?' · '+d.files.length+(d.files.length>1?' pictures':' picture'):'')+(have.has(d.key)?(fixType(d)?' (already imported, will be moved to '+d.type+')':' (already imported, will be skipped)'):'')}))));
   msg('dc-imp-msg','');$('dc-imp-go').disabled=false;$('dc-imp').hidden=false;$('dc-imp').scrollIntoView({block:'nearest'});});
 $('dc-imp-cancel').addEventListener('click',()=>{$('dc-imp').hidden=true;IMP=null;});
 $('dc-imp-go').addEventListener('click',async()=>{if(!IMP||!F.db)return;if(!F.assets){msg('dc-imp-msg','File storage is not available.',true);return;}
-  const member=$('dc-imp-member').value;const have=new Set(Object.values(F.docs).map(d=>d.importKey).filter(Boolean));$('dc-imp-go').disabled=true;let n=0,skip=0;
+  const member=$('dc-imp-member').value;if(!member){msg('dc-imp-msg','Choose the person these documents belong to. Add them under Family first if they are not listed.',true);return;}const have=new Set(Object.values(F.docs).map(d=>d.importKey).filter(Boolean));$('dc-imp-go').disabled=true;let n=0,skip=0;
   let moved=0;
   try{for(const d of IMP.docs){if(have.has(d.key)){const ex=fixType(d);if(ex){for(const [k,x] of ex){x.type=d.type;x.updatedAt=new Date().toISOString();await F.db.doc('fdocs/'+k).set(x);moved++;}}else skip++;continue;}msg('dc-imp-msg','Saving '+(d.title||d.type)+'…');const files=[];
       for(const x of d.files||[]){const file=new File([b64Blob(x.data,x.ct)],x.name,{type:x.ct});const r=await F.assets.upload(file,{type:x.ct});files.push({id:r.id,name:x.name,ct:r.contentType,size:r.sizeBytes,label:x.label||''});}
@@ -287,9 +287,14 @@ function docDate(v){v=String(v||'').trim();if(/x/i.test(v.slice(0,5)))return nul
   return null;}
 function vote(arr){const c={};arr.forEach(x=>{c[x.date]=c[x.date]||{date:x.date,n:0,from:[]};c[x.date].n++;if(!c[x.date].from.includes(x.from))c[x.date].from.push(x.from);});return Object.values(c).sort((a,b)=>b.n-a.n)[0]||null;}
 function foundDates(){const out=[];const docs=Object.values(F.docs).filter(d=>!d.deleted);
-  F.members.forEach(m=>{const c=[];docs.filter(d=>d.member===m.id).forEach(d=>(d.details||[]).forEach(([k,v])=>{if(/^(date of birth|dob|birth date|born on)$/i.test(String(k).trim())){const x=docDate(v);if(x)c.push({date:x,from:d.title||d.type});}}));
-    const best=vote(c);if(!best||best.date===m.dob)return;out.push({key:'dob|'+m.id,kind:'birthday',member:m,date:best.date,from:best.from,title:m.name+'\u2019s birthday',note:m.dob?'Family list has '+fmtD(m.dob):''});});
-  const an={};docs.filter(d=>/marriage|wedding/i.test(d.type||'')).forEach(d=>(d.details||[]).forEach(([k,v])=>{if(/(date of marriage|marriage date|married on|wedding date|marriage in effect|date of wedding)/i.test(k)){const x=docDate(v);if(x){(an[x]=an[x]||{date:x,members:[],from:[]});if(d.member&&!an[x].members.includes(d.member))an[x].members.push(d.member);if(!an[x].from.includes(d.title||d.type))an[x].from.push(d.title||d.type);}}}));
+  const ids=new Set(F.members.map(m=>m.id));const nm=x=>String(x||'').toLowerCase().replace(/[^a-z ]/g,' ');
+  const firsts=F.members.map(m=>[m.id,nm(m.first||(m.name||'').split(' ')[0]).trim()]).filter(x=>x[1]);
+  const named=d=>{const who=' '+nm([d.nameOn,...(d.details||[]).filter(([k])=>/^(name|name \(as written\)|full name|holder|student'?s? name|name of (the )?(child|pupil|holder|student))$/i.test(String(k).trim())).map(r=>r[1])].join(' '))+' ';let best=null,pos=1e9;firsts.forEach(([id,f])=>{const k=who.indexOf(' '+f+' ');if(k>=0&&k<pos){pos=k;best=id;}});return best;};
+  const ownerOf=(d,m)=>(named(d)||(ids.has(d.member)?d.member:null))===m.id;
+  F.foundStatus=[];
+  F.members.forEach(m=>{const c=[];docs.filter(d=>ownerOf(d,m)).forEach(d=>(d.details||[]).forEach(([k,v])=>{if(/^(date of birth|dob|birth date|born on|d\.?o\.?b\.?)$/i.test(String(k).trim())){const x=docDate(v);if(x)c.push({date:x,from:d.title||d.type});}}));
+    const best=vote(c);if(!best){if(!m.dob)F.foundStatus.push({m,text:'No birth date found in '+m.name+'\u2019s documents. Add it with Edit under Family.'});return;}if(best.date===m.dob)return;out.push({key:'dob|'+m.id,kind:'birthday',member:m,date:best.date,from:best.from,title:m.name+'\u2019s birthday',note:m.dob?'Family list has '+fmtD(m.dob):''});});
+  const an={};docs.filter(d=>/marriage|wedding/i.test(d.type||'')).forEach(d=>(d.details||[]).forEach(([k,v])=>{if(/(date of marriage|marriage date|married on|wedding date|marriage in effect|date of wedding)/i.test(k)){const x=docDate(v);if(x){(an[x]=an[x]||{date:x,members:[],from:[]});const txt=' '+nm([d.nameOn,...(d.details||[]).filter(([k])=>/^(husband|wife|bride|bridegroom|groom|spouse)/i.test(String(k).trim())).map(r=>r[1])].join(' '))+' ';const hit=firsts.filter(([,f])=>txt.includes(' '+f+' ')).map(([id])=>id);(hit.length?hit:(ids.has(d.member)?[d.member]:[])).forEach(id=>{if(!an[x].members.includes(id))an[x].members.push(id);});if(!an[x].from.includes(d.title||d.type))an[x].from.push(d.title||d.type);}}}));
   const md=x=>x.slice(5);const have=Object.values(F.dates).filter(d=>!d.deleted&&d.kind==='anniversary');
   Object.values(an).forEach(a=>{if(have.some(d=>d.src==='anniv|'+a.date||md(d.date)===md(a.date)))return;const names=a.members.map(id=>(F.members.find(m=>m.id===id)||{}).first||memName(id)).filter(Boolean);
     out.push({key:'anniv|'+a.date,kind:'anniversary',date:a.date,from:a.from,title:(names.length?names.join(' and ')+'\u2019s ':'')+'wedding anniversary',note:''});});
@@ -300,7 +305,8 @@ function renderFound(){const b=$('dt-found');if(!b)return;const L=foundDates();b
   L.forEach(f=>{const add=el('button',{type:'button',class:'ghost small',text:f.kind==='birthday'?(f.member.dob?'Use this date':'Add birthday'):'Add anniversary'});add.disabled=!F.canWrite||!F.db;
     add.addEventListener('click',async()=>{add.disabled=true;try{await addFound(f);render('dates');}catch(e){add.disabled=false;alertBar('Could not save: '+(e.message||e.code));}});
     b.append(el('tr',null,el('td',null,el('b',{text:f.title}),f.note?el('div',{class:'small warn',text:f.note}):null),el('td',{text:fmtD(f.date)}),el('td',{class:'small muted',text:f.from.join(', ')}),el('td',null,add)));});
-  $('dt-found-wrap').hidden=!L.length;$('dt-found-all').disabled=!F.canWrite||!F.db||!L.some(f=>!(f.kind==='birthday'&&f.member.dob));}
+  (F.foundStatus||[]).forEach(x=>b.append(el('tr',null,el('td',null,el('b',{text:x.m.name+'\u2019s birthday'})),el('td',{class:'muted',text:'–'}),el('td',{class:'small muted',text:x.text}),el('td',null,el('a',{class:'small',href:'#members',text:'Open Family'})))));
+  $('dt-found-wrap').hidden=!b.children.length;$('dt-found-all').disabled=!F.canWrite||!F.db||!L.some(f=>!(f.kind==='birthday'&&f.member.dob));}
 $('dt-found-all').addEventListener('click',async()=>{const L=foundDates().filter(f=>!(f.kind==='birthday'&&f.member.dob));$('dt-found-all').disabled=true;let n=0;
   try{const bd=L.filter(f=>f.kind==='birthday');if(bd.length){F.members=F.members.map(m=>{const f=bd.find(x=>x.member.id===m.id);return f?{...m,dob:f.date}:m;});await saveMembers();n+=bd.length;}
     for(const f of L.filter(f=>f.kind!=='birthday')){await addFound(f);n++;}msg('dt-found-msg','Added '+n+(n===1?' date':' dates'));}catch(e){msg('dt-found-msg','Could not save: '+(e.message||e.code),true);}render('dates');});
