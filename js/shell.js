@@ -114,7 +114,8 @@ async function addAdmin(email){email=email.trim().toLowerCase();if(!/^[^@\s]+@[^
   await X.be.share(X.root.id,email,'writer','You have been made an Admin of MyFamily. Open '+APP_URL+' and sign in with this email address.');X.registry.admins.push(email);await saveRegistry();}
 async function removeAdmin(email){if(X.registry.admins.length<2)throw new Error('There must be at least one Admin.');await X.be.unshare(X.root.id,email);X.registry.admins=X.registry.admins.filter(a=>a!==email);await saveRegistry();}
 
-function confirmBtn(label,confirmLabel,fn){const b=el('button',{type:'button',class:'ghost small',text:label});b.addEventListener('click',async()=>{if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent=confirmLabel;setTimeout(()=>{b.dataset.armed='';b.textContent=label;},4000);return;}b.disabled=true;try{await fn();}catch(e){amsg(e.message,true);b.disabled=false;}});return b;}
+function confirmBtn(label,confirmLabel,fn){const b=el('button',{type:'button',class:'ghost small',text:label});b.addEventListener('click',async()=>{if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent=confirmLabel;setTimeout(()=>{b.dataset.armed='';b.textContent=label;},4000);return;}b.disabled=true;b.textContent='Working…';try{await fn();}catch(e){const t='Could not do that: '+(e.message||e);amsg(t,true);b.disabled=false;b.dataset.armed='';b.textContent=label;b.title=t;
+    const n=el('div',{class:'small bad',text:t,style:'max-width:260px;margin-top:4px'});b.after(n);setTimeout(()=>n.remove(),20000);}});return b;}
 function amsg(t,bad){const m=$('ad-msg');if(!m)return;m.textContent=t||'';m.className='small '+(bad?'bad':'ok-t');}
 function inviteMail(fam,u){const link=inviteLink(fam);const who=(u.name||'').split(' ')[0]||'there';
   const sub='Your invite to the '+fam.name+' family on MyFamily';
