@@ -20,6 +20,8 @@ async function writeRoles(fam){const body={family:{name:fam.name},users:fam.user
 async function loadFamily(folder){const r=await readRoles(folder.id);return{id:folder.id,name:(r.data.family&&r.data.family.name)||folder.name.replace(/^MyFamily - /,''),users:r.data.users||[],rolesFile:r.file};}
 async function saveRegistry(){const body={...X.registry,savedAt:new Date().toISOString(),savedBy:X.me.email};if(X.regFile)await X.be.writeJson(X.regFile.id,body);else X.regFile=await X.be.createJson('registry.json',X.root.id,body,{mfRegistry:'1'});}
 
+function waitDiag(x){let d=$('wait-diag');if(!d){d=el('p',{id:'wait-diag',class:'small muted',style:'margin:0;font-size:11px;word-break:break-word'});$('gate-wait-t').after(d);}
+  d.textContent='Details for support: version '+(window.MF_VER||'?')+', signed in as '+(X.me&&X.me.email)+', Drive access: '+(X.be.scopeInfo?X.be.scopeInfo():'?')+(x?', '+x:'');}
 async function resolve(){
   gateMsg('Looking for your family…');
   X.root=await findRoot().catch(()=>null);
@@ -39,8 +41,8 @@ async function resolve(){
     if(notListed)t+='The folder opened, but '+X.me.email+' is not on the list of people in '+notListed+'. Ask the Admin to add this exact email address.';
     else if(canGrant)t+=X.be.askedShared&&X.be.askedShared()?'Google did not give MyFamily access to the shared folder. Press the button below again, and this time tick the Google Drive box.':'Press the button below once so MyFamily can open the folder your Admin shared with you.';
     else t+='Make sure you signed in with the email address the invite was sent to, and that the Admin has added it. If you just got the invite, wait a minute and press Try again.'+(joinErr?' (Google said: '+joinErr+')':'');
-    $('gate-wait-t').textContent=t;return false;}
-  if(X.root){showGate('wait');$('gate-wait-t').textContent='You are signed in as '+X.me.email+', but no family has been shared with you yet. Ask the family Admin to add you, then open the invite link from their email.';return false;}
+    $('gate-wait-t').textContent=t;waitDiag('invite '+join.slice(0,6)+'…, folder '+(seen.has(join)?'found':'not found')+(notListed?', email not in family list':'')+(joinErr?', error: '+joinErr:''));return false;}
+  if(X.root){showGate('wait');$('gate-wait-t').textContent='You are signed in as '+X.me.email+', but no family has been shared with you yet. Ask the family Admin to add you, then open the invite link from their email.';waitDiag('');return false;}
   showGate('setup');return false;
 }
 
@@ -148,7 +150,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   const ms=$('go-ms');if(ms)ms.addEventListener('click',()=>signIn('microsoft'));
   $('setup-go').addEventListener('click',setupAdmin);
   $('wait-retry').addEventListener('click',async()=>{showGate('signin');gateMsg('');if(X.be&&X.me&&await resolve().catch(e=>{gateMsg(e.message,true);return false;}))start();});
-  $('wait-grant').addEventListener('click',async()=>{try{gateMsg('');await X.be.requestShared();showGate('signin');gateMsg('Looking for your family…');if(await resolve())start();}catch(e){showGate('wait');gateMsg(e.message||String(e),true);}});
+  $('wait-grant').addEventListener('click',async()=>{try{gateMsg('');await X.be.requestShared();showGate('signin');gateMsg('Looking for your family…');if(await resolve())start();}catch(e){showGate('wait');gateMsg(e.code==='scope'?'Google did not give MyFamily Drive access. Press Allow access again and tick the Google Drive box on Google\'s screen.':(e.message||String(e)),true);waitDiag('grant failed: '+(e.message||e));}});
   $('wait-out').addEventListener('click',()=>{X.be&&X.be.signOut();location.reload();});
   $('reconnect').addEventListener('click',async()=>{try{await X.be.reconnect();$('authlost').hidden=true;}catch(e){}});
   if(/join=/.test(location.hash))$('gate-lede').textContent='You have been invited to a family on MyFamily. Sign in with the email address the invite was sent to.';

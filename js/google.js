@@ -23,7 +23,7 @@ async function getToken(interactive){
   if(pending)return pending;
   pending=new Promise((res,rej)=>{
     tokenClient.callback=r=>{pending=null;if(r.error){rej(new Error(r.error_description||r.error));return;}
-      if(!google.accounts.oauth2.hasGrantedAllScopes(r,DRIVE)){token=null;needConsent=true;const e=new Error(SCOPE_MSG);e.code='scope';rej(e);return;}needConsent=false;hasFull=google.accounts.oauth2.hasGrantedAllScopes(r,FULL);token=r.access_token;tokenExp=Date.now()+(+r.expires_in||3600)*1000;try{sessionStorage.setItem('mf-g-hint',me?me.email:'');}catch(_){}res(token);};
+      if(!google.accounts.oauth2.hasGrantedAllScopes(r,DRIVE)&&!google.accounts.oauth2.hasGrantedAllScopes(r,FULL)){token=null;needConsent=true;const e=new Error(SCOPE_MSG);e.code='scope';rej(e);return;}needConsent=false;hasFull=google.accounts.oauth2.hasGrantedAllScopes(r,FULL);token=r.access_token;tokenExp=Date.now()+(+r.expires_in||3600)*1000;try{sessionStorage.setItem('mf-g-hint',me?me.email:'');}catch(_){}res(token);};
     tokenClient.error_callback=e=>{pending=null;rej(new Error(e&&e.type==='popup_closed'?'Sign-in window was closed.':(e&&e.message)||'Sign-in failed'));};
     let hint='';try{hint=localStorage.getItem('mf-g-email')||'';}catch(_){}
     tokenClient.requestAccessToken({scope:wantFull?SCOPES+' '+FULL:SCOPES,include_granted_scopes:true,prompt:needConsent?'consent':(interactive?'':'none'),login_hint:hint||undefined});
@@ -58,6 +58,7 @@ const G={
   // Family members open a folder someone else shared with them; the drive.file scope cannot see it, so ask once for Drive access.
   async requestShared(){wantFull=true;try{localStorage.setItem('mf-g-full','1');}catch(_){}token=null;needConsent=true;await getToken(true);},
   hasShared(){return hasFull;},
+  scopeInfo(){return hasFull?'full Drive':(token?'app files only':'none');},
   askedShared(){return wantFull;},
   async whoami(){if(me)return me;const r=await call('https://www.googleapis.com/oauth2/v3/userinfo');me={email:String(r.email||'').toLowerCase(),name:r.name||r.email,picture:r.picture||''};try{localStorage.setItem('mf-g-email',me.email);}catch(_){}return me;},
   signOut(){if(token&&window.google&&google.accounts)try{google.accounts.oauth2.revoke(token,()=>{});}catch(_){}token=null;me=null;try{localStorage.removeItem('mf-g-email');}catch(_){}},
