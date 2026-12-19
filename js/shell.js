@@ -71,7 +71,7 @@ async function start(){
   const store=window.MF_createStore({be:X.be,folderId:X.fam.id,role:myRole,email:X.me.email,name:X.me.name});
   window.claude={use:store.use};
   if(/join=/.test(location.hash))history.replaceState(null,'',location.pathname+'#home');
-  $('gate').hidden=true;$('app').hidden=false;renderBar();
+  $('gate').hidden=true;$('app').hidden=false;renderBar();addSupport();
   ['js/tracker.js','js/family.js'].forEach(src=>{const s=document.createElement('script');s.src=src+'?v='+(window.MF_VER||'1');s.async=false;document.body.append(s);});
 }
 function renderBar(){const bar=$('whobar');bar.replaceChildren();
@@ -81,6 +81,21 @@ function renderBar(){const bar=$('whobar');bar.replaceChildren();
   const nav=document.querySelector('a[data-view="admin"]');if(nav)nav.textContent=X.famRole==='admin'?'Admin':'Users';
   if(nav&&X.famRole==='member')nav.remove();
 }
+
+// ---------- support details (what this account can see in the family folder) ----------
+async function supportDetails(){const L=[];const add=t=>L.push(t);
+  add('Version '+(window.MF_VER||'?')+' · '+X.me.email+' · role '+X.famRole+' · Drive access: '+(X.be.scopeInfo?X.be.scopeInfo():'?'));
+  add('Family '+X.fam.name+' · folder '+X.fam.id.slice(0,6)+'… · people on list: '+X.fam.users.length);
+  try{const kids=await X.be.children(X.fam.id);add('Files in folder: '+kids.length);
+    kids.slice().sort((a,b)=>a.name.localeCompare(b.name)).forEach(k=>add('  '+k.name+(/folder/.test(k.mimeType||'')?' (folder)':' · '+(k.size?Math.round(k.size/1024*10)/10+' KB':'size ?'))+' · '+String(k.modifiedTime||'').slice(0,16)));
+    const st=kids.filter(k=>k.name==='data-settings.json');for(const f of st){try{const d=await X.be.readJson(f.id);const m=d&&d.docs&&d.docs.family&&d.docs.family.members;add('data-settings.json '+f.id.slice(0,6)+'…: '+(m?m.length+' family members':'no family list'));}catch(e){add('data-settings.json '+f.id.slice(0,6)+'…: could not read: '+e.message);}}
+  }catch(e){add('Could not list the folder: '+e.message);}
+  (window.MF_ERRS||[]).forEach(e=>add('Error: '+e));return L.join('\n');}
+function addSupport(){const foot=document.querySelector('footer')||document.querySelector('.foot')||$('app');if(!foot||$('sup-btn'))return;
+  const pre=el('pre',{id:'sup-out',style:'white-space:pre-wrap;font-size:11px;max-height:320px;overflow:auto'});pre.hidden=true;
+  const b=el('button',{type:'button',class:'ghost small',id:'sup-btn',text:'Support details'});
+  b.addEventListener('click',async()=>{b.disabled=true;pre.hidden=false;pre.textContent='Checking…';try{pre.textContent=await supportDetails();}catch(e){pre.textContent=String(e&&e.message||e);}b.disabled=false;});
+  foot.append(el('div',{style:'margin-top:10px'},b,pre));}
 
 // ---------- admin / users screen ----------
 function inviteLink(fam){return APP_URL+'#join='+fam.id;}

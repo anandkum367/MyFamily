@@ -431,8 +431,8 @@ try{F.who=localStorage.getItem('mf-who')||'';}catch(_){}
   try{const u=await use('user');if(u){const c=await u.can('data.write');if(c===false)F.canWrite=false;}}catch(_){}
   use('assets').then(a=>{F.assets=a;});use('downloads').then(d=>{F.dl=d;});
   let pending=5;const done=()=>{if(--pending<=0)F.loaded=true;if(window.MF.views.includes(F.view))render(F.view);};
-  const coll=(name,key)=>{let first=true;db.collection(name).limit(1000).onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());F[key]=o;if(first){first=false;done();}else if(window.MF.views.includes(F.view))render(F.view);},()=>{if(first){first=false;done();}});};
+  const coll=(name,key)=>{let first=true;db.collection(name).limit(1000).onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());F[key]=o;if(first){first=false;done();}else if(window.MF.views.includes(F.view))render(F.view);},e=>{alertBar('Could not read '+name+': '+(e&&e.message||e));(window.MF_ERRS=window.MF_ERRS||[]).push(name+': '+(e&&e.message||e));if(first){first=false;done();}});};
   coll('fdocs','docs');coll('fdates','dates');coll('fhealth','health');coll('fvitals','vitals');
-  let first=true;db.doc('settings/family').onSnapshot(s=>{F.members=(s.exists&&s.data().members)||[];if(first){first=false;done();}else if(window.MF.views.includes(F.view))render(F.view);},()=>{if(first){first=false;done();}});
+  let first=true;db.doc('settings/family').onSnapshot(s=>{F.members=(s.exists&&s.data().members)||[];if(first){first=false;done();}else if(window.MF.views.includes(F.view))render(F.view);},e=>{alertBar('Could not read the family list: '+(e&&e.message||e));(window.MF_ERRS=window.MF_ERRS||[]).push('settings: '+(e&&e.message||e));if(first){first=false;done();}});
 })();
 })();
