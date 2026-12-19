@@ -69,10 +69,24 @@ const G={
     await tryit('list C (all drives)',async()=>{const r=await call(API+'/files?'+new URLSearchParams({q:q(folderId)+' in parents',fields:'files(id,name)',pageSize:'100',corpora:'allDrives',includeItemsFromAllDrives:'true',supportsAllDrives:'true'}));return (r.files||[]).length+' files';});
     await tryit('roles.json anywhere',async()=>{const r=await call(API+'/files?'+new URLSearchParams({q:"name='roles.json' and trashed=false",fields:'files(id,parents,owners(emailAddress))',pageSize:'20'}));return (r.files||[]).map(f=>f.id.slice(0,6)+' in '+String((f.parents||[])[0]||'').slice(0,6)).join(', ')||'none';});
     await tryit('shared with me',async()=>{const r=await call(API+'/files?'+new URLSearchParams({q:'sharedWithMe=true',fields:'files(id,name)',pageSize:'20'}));return (r.files||[]).map(f=>f.name).join(', ')||'none';});
+    await tryit('index',async()=>{const f=await call(API+'/files/'+encodeURIComponent(folderId)+'?fields=appProperties&supportsAllDrives=true');const idx=f.appProperties&&f.appProperties.mfIdx;if(!idx)return 'none yet (Admin must open the portal once)';
+      const d=await G.readJson(idx);const ents=(d&&d.files)||[];let ok=0,bad=0,err='';for(const e of ents.slice(0,8)){try{await call(API+'/files/'+encodeURIComponent(e.id)+'?fields=id&supportsAllDrives=true');ok++;}catch(x){bad++;err=x.message;}}
+      return ents.length+' files named; opened by id '+ok+', failed '+bad+(err?' ('+err+')':'');});
     await tryit('granted',async()=>{const r=await call('https://www.googleapis.com/oauth2/v3/tokeninfo?access_token='+encodeURIComponent(token));return String(r.scope||'').replace(/https:\/\/www.googleapis.com\/auth\//g,'');});
     return out;},
   async findByProp(key,val){return list('appProperties has { key='+q(key)+' and value='+q(val)+' } and trashed=false');},
-  async children(folderId){return list(q(folderId)+' in parents and trashed=false','id,name,mimeType,modifiedTime,createdTime,size,appProperties,webViewLink');},
+  // Some family members' Google accounts can open the family folder and its files but get nothing back when listing it.
+  // So the folder carries the id of a small index file (mf-index.json) that names its files, and members open them by id.
+  async children(folderId){const r=await list(q(folderId)+' in parents and trashed=false','id,name,mimeType,modifiedTime,createdTime,size,appProperties,webViewLink');if(r.length)return r;
+    try{const f=await call(API+'/files/'+encodeURIComponent(folderId)+'?fields=appProperties&supportsAllDrives=true');const idx=f.appProperties&&f.appProperties.mfIdx;if(!idx)return r;
+      const d=await G.readJson(idx);const ents=(d&&d.files)||[];
+      const out=await Promise.all(ents.map(e=>call(API+'/files/'+encodeURIComponent(e.id)+'?fields=id,name,mimeType,modifiedTime,createdTime,size,trashed,appProperties,webViewLink&supportsAllDrives=true').catch(()=>null)));
+      const got=out.filter(x=>x&&!x.trashed);got.viaIndex=true;return got;}catch(_){return r;}},
+  async readIndex(folderId){try{const f=await call(API+'/files/'+encodeURIComponent(folderId)+'?fields=appProperties&supportsAllDrives=true');const idx=f.appProperties&&f.appProperties.mfIdx;if(!idx)return null;const d=await G.readJson(idx);return{id:idx,files:(d&&d.files)||[]};}catch(_){return null;}},
+  async saveIndex(folderId,files,idxId){const body={app:'MyFamily',files:files.map(f=>({id:f.id,name:f.name,mimeType:f.mimeType||''})),savedAt:new Date().toISOString()};
+    if(idxId){try{await G.writeJson(idxId,body);return idxId;}catch(_){}}
+    const c=await G.createJson('mf-index.json',folderId,body,{mfIndex:'1'});
+    await call(API+'/files/'+encodeURIComponent(folderId)+'?supportsAllDrives=true',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({appProperties:{mfIdx:c.id}})});return c.id;},
   async get(id){return call(API+'/files/'+encodeURIComponent(id)+'?fields=id,name,mimeType,modifiedTime,appProperties,webViewLink,capabilities(canEdit,canShare)&supportsAllDrives=true');},
   async mkdir(name,parent,props){return call(API+'/files?fields=id,name,webViewLink&supportsAllDrives=true',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,mimeType:FOLDER,parents:parent?[parent]:undefined,appProperties:props||undefined})});},
   async readJson(id){const r=await call(API+'/files/'+encodeURIComponent(id)+'?alt=media&supportsAllDrives=true',null,true);const t=await r.text();return t?JSON.parse(t):null;},
