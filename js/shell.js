@@ -14,7 +14,12 @@ function showGate(mode){gateMsg('');$('gate').hidden=false;$('app').hidden=true;
 
 // ---------- discovery ----------
 async function findRoot(){const r=await X.be.findByProp('mfRoot','1');return r.find(f=>f.mimeType==='application/vnd.google-apps.folder'||f.mimeType==='folder')||r[0]||null;}
-async function readRoles(folderId){const kids=await X.be.children(folderId);const f=kids.find(k=>k.name==='roles.json');if(!f)return{file:null,data:{users:[]}};const d=await X.be.readJson(f.id);return{file:f,data:d||{users:[]}};}
+// Several roles.json files can exist (e.g. two devices saving at once): merge their people, keep the newest file for saving.
+async function readRoles(folderId){const kids=(await X.be.children(folderId)).filter(k=>k.name==='roles.json').sort((a,b)=>String(b.modifiedTime||'').localeCompare(String(a.modifiedTime||'')));
+  if(!kids.length)return{file:null,data:{users:[]}};let data=null;const byEmail=new Map();
+  for(const f of kids){let d=null;try{d=await X.be.readJson(f.id);}catch(_){}if(!d)continue;if(!data)data=d;
+    (d.users||[]).forEach(u=>{const e=String(u.email||'').trim().toLowerCase();if(e&&!byEmail.has(e))byEmail.set(e,{...u,email:e});});}
+  data=data||{};data.users=[...byEmail.values()];return{file:kids[0],data};}
 async function writeRoles(fam){const body={family:{name:fam.name},users:fam.users,savedAt:new Date().toISOString(),savedBy:X.me.email};
   if(fam.rolesFile)await X.be.writeJson(fam.rolesFile.id,body);else fam.rolesFile=await X.be.createJson('roles.json',fam.id,body,{mfRoles:'1'});}
 async function loadFamily(folder){const r=await readRoles(folder.id);return{id:folder.id,name:(r.data.family&&r.data.family.name)||folder.name.replace(/^MyFamily - /,''),users:r.data.users||[],rolesFile:r.file};}
@@ -34,7 +39,10 @@ async function resolve(){
   try{(await X.be.findByProp('mfFamily','1')).forEach(f=>seen.set(f.id,f));}catch(_){}
   const join=(location.hash.match(/join=([\w-]+)/)||[])[1];const saved=ls.get('mf-fam');
   let joinErr='';for(const id of [join,saved].filter(Boolean)){if(seen.has(id))continue;try{const f=await X.be.get(id);seen.set(f.id,f);}catch(e){if(id===join)joinErr=e.message||String(e);}}
-  const fams=[];let notListed='';for(const f of seen.values()){try{const fam=await loadFamily(f);const u=fam.users.find(u=>u.email===X.me.email);if(u){fam.myRole=u.role;fams.push(fam);}else if(f.id===join)notListed=fam.name;}catch(e){if(f.id===join)joinErr=e.message||String(e);}}
+  const fams=[];let notListed='';for(const f of seen.values()){try{const fam=await loadFamily(f);const u=fam.users.find(u=>u.email===X.me.email);if(u){fam.myRole=u.role;fams.push(fam);}else if(f.id===join||f.id===saved){
+      // The Admin shared the folder with this person in Drive but the people list missed them: Drive sharing is the real lock, so let them in as a Member.
+      let g=null;try{g=await X.be.get(f.id);}catch(_){}
+      if(g&&g.capabilities&&g.capabilities.canEdit){fam.myRole='member';fam.users.push({email:X.me.email,name:X.me.name||'',role:'member',addedAt:new Date().toISOString(),addedBy:'drive-share'});fams.push(fam);}else notListed=fam.name;}}catch(e){if(f.id===join)joinErr=e.message||String(e);}}
   X.families=fams;if(fams.length)return true;
   const canGrant=X.be.requestShared&&!X.be.hasShared();$('wait-grant').hidden=$('wait-grant-t').hidden=!canGrant;
   if(join){showGate('wait');let t='This invite link could not be opened with '+X.me.email+'. ';
