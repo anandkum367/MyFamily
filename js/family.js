@@ -31,9 +31,21 @@ const KIND_L=Object.fromEntries(DATE_KINDS);
 const H_KINDS=['Lab report','Prescription','Doctor visit','Discharge summary','Scan / X-ray','Vaccination','Medical bill / claim'];
 const COMMON_TESTS=['HbA1c','Glucose (fasting)','Total cholesterol','LDL cholesterol','HDL cholesterol','Triglycerides','Creatinine (serum)','eGFR','Haemoglobin','Vitamin D','Vitamin B12','TSH','ALT','AST','Uric acid','Ferritin','Platelets','WBC'];
 
+// ---------- who may change what ----------
+// Members see everyone, but add or change only their own records. Their own card is the one whose sign-in email
+// matches, or else the family member whose first name appears earliest in their email address.
+function isLimited(){return window.MF_ROLE==='member';}
+function myIds(){const em=String(window.MF_EMAIL||'').toLowerCase();const ex=F.members.filter(m=>String(m.email||'').trim().toLowerCase()===em);if(ex.length)return new Set(ex.map(m=>m.id));
+  const local=em.split('@')[0].replace(/[^a-z]/g,'');let best=null,bi=1e9,bl=0;
+  F.members.forEach(m=>{if(m.email)return;const fn=String(m.first!=null?m.first:(m.name||'').split(' ')[0]).toLowerCase().replace(/[^a-z]/g,'');if(fn.length<3)return;const i=local.indexOf(fn);if(i<0)return;if(i<bi||(i===bi&&fn.length>bl)){best=m;bi=i;bl=fn.length;}});
+  return new Set(best?[best.id]:[]);}
+function canFor(memberId){return !!F.canWrite&&(!isLimited()||myIds().has(memberId));}
+function canAdd(){return !!F.canWrite&&(!isLimited()||myIds().size>0);}
+const OWN_ONLY='Members can change only their own records';
+
 // ---------- members select helpers ----------
 function fillMemberSelects(){
-  document.querySelectorAll('select.mf-member').forEach(s=>{const v=s.value;const fam=s.id==='dt-member';s.replaceChildren(...(fam?[new Option('Whole family','')]:[]),...F.members.map(m=>new Option(m.name,m.id)));if(v&&[...s.options].some(o=>o.value===v))s.value=v;else if(!fam&&F.who&&F.members.some(m=>m.id===F.who))s.value=F.who;});
+  const lim=isLimited(),mine=myIds();document.querySelectorAll('select.mf-member').forEach(s=>{const v=s.value;const fam=s.id==='dt-member'&&!lim;s.replaceChildren(...(fam?[new Option('Whole family','')]:[]),...F.members.filter(m=>!lim||mine.has(m.id)).map(m=>new Option(m.name,m.id)));if(v&&[...s.options].some(o=>o.value===v))s.value=v;else if(!fam&&F.who&&F.members.some(m=>m.id===F.who))s.value=F.who;});
   document.querySelectorAll('select.mf-who').forEach(s=>{s.replaceChildren(new Option('Everyone',''),...F.members.map(m=>new Option(m.name,m.id)));s.value=F.members.some(m=>m.id===F.who)?F.who:'';});
 }
 document.addEventListener('change',e=>{if(e.target.classList&&e.target.classList.contains('mf-who')){F.who=e.target.value;try{localStorage.setItem('mf-who',F.who);}catch(_){}render(F.view);}});
@@ -50,7 +62,7 @@ function agenda(from,to){const A=[];const W=F.who;const mine=m=>!W||!m||m===W;
   Object.entries(F.docs).forEach(([id,d])=>{if(d.deleted||!d.expiry||noRem(d)||!mine(d.member))return;if(d.expiry>=from&&d.expiry<=to)A.push({key:'x|'+id,src:'doc',id,date:d.expiry,title:(d.title||d.type)+' expires',kind:'renewal',member:d.member,done:d.doneExpiry===d.expiry});});
   F.members.forEach(m=>{if(!m.dob||!mine(m.id))return;occs({date:m.dob,repeat:'yearly'},from,to).forEach(d=>{const age=parse(d).getFullYear()-parse(m.dob).getFullYear();A.push({key:'b|'+m.id+'|'+d,src:'member',id:m.id,date:d,title:m.name+'\u2019s birthday'+(age>0?' ('+age+')':''),kind:'birthday',member:m.id,done:!!(m.done&&m.done[d])});});});
   return A.sort((a,b)=>a.date.localeCompare(b.date)||a.title.localeCompare(b.title));}
-async function tick(a,val){if(!F.db||!F.canWrite)return;
+async function tick(a,val){if(!F.db||!canFor(a.member))return;
   try{if(a.src==='date'){const it=F.dates[a.id];const done={...(it.done||{})};if(val)done[a.date]=true;else delete done[a.date];F.dates[a.id]={...it,done};await F.db.doc('fdates/'+a.id).set({...it,done});}
   else if(a.src==='doc'){const d=F.docs[a.id];const nd={...d,doneExpiry:val?d.expiry:''};F.docs[a.id]=nd;await F.db.doc('fdocs/'+a.id).set(nd);}
   else if(a.src==='member'){const ms=F.members.map(m=>{if(m.id!==a.id)return m;const done={...(m.done||{})};if(val)done[a.date]=true;else delete done[a.date];return{...m,done};});F.members=ms;await saveMembers();}}
@@ -60,7 +72,7 @@ function alertBar(t){const s=$('status');if(!s)return;s.textContent=t;s.classNam
 function gcal(a){const d=a.date.replace(/-/g,''),e=addDays(a.date,1).replace(/-/g,'');const it=a.src==='date'?F.dates[a.id]:null;const rep=a.src==='member'||a.kind==='birthday'||a.kind==='anniversary'?'yearly':it?it.repeat:'none';
   const p=new URLSearchParams({action:'TEMPLATE',text:a.title,dates:d+'/'+e,details:'From MyFamily'+(a.amount?' · about '+money(a.amount):'')});let u='https://calendar.google.com/calendar/render?'+p.toString();if(rep==='monthly')u+='&recur='+encodeURIComponent('RRULE:FREQ=MONTHLY');if(rep==='yearly')u+='&recur='+encodeURIComponent('RRULE:FREQ=YEARLY');return u;}
 function waLink(phone,text){let p=String(phone||'').replace(/\D/g,'');if(!p)return null;if(p.length===10)p='1'+p;return 'https://wa.me/'+p+'?text='+encodeURIComponent(text);}
-function agendaRow(a,opts){const n=daysTo(a.date);const cb=el('input',{type:'checkbox','aria-label':'Done: '+a.title});cb.checked=a.done;cb.disabled=!F.canWrite||!F.db;cb.addEventListener('change',()=>tick(a,cb.checked));
+function agendaRow(a,opts){const n=daysTo(a.date);const cb=el('input',{type:'checkbox','aria-label':'Done: '+a.title});cb.checked=a.done;cb.disabled=!canFor(a.member)||!F.db;cb.addEventListener('change',()=>tick(a,cb.checked));
   const badge=el('span',{class:'due '+(a.done?'done':n<0?'over':n<=7?'soon':''),text:a.done?'Done':when(n)});
   const sub=[fmtDM(a.date),KIND_L[a.kind]||a.kind,a.member?memName(a.member):'',a.amount?money(a.amount):''].filter(Boolean).join(' · ');
   const links=el('span',{class:'row small',style:'gap:10px'},el('a',{href:gcal(a),target:'_blank',rel:'noopener',text:'Add to Google Calendar'}));
@@ -117,7 +129,7 @@ function renderFamCards(){const box=$('hm-family');if(!box)return;box.replaceChi
     const chips=el('dl',{class:'fc-facts'},...facts.map(([k,v,c])=>el('div',{class:'ff '+c+(v?'':' empty')},el('dt',{text:k}),el('dd',{text:v||'–'}))));
     const warn=ren?el('span',{class:'chip c-warn',text:'⏰ '+ren+' to renew'}):null;
     const av=el('div',{class:'fc-av'},avatarEl(m,'xl'));
-    if(F.canWrite&&F.assets){const cam=el('button',{type:'button',class:'fc-cam',title:(m.photo&&m.photo.id?'Change ':'Add ')+m.name+'\u2019s photo','aria-label':(m.photo&&m.photo.id?'Change ':'Add ')+m.name+'\u2019s photo',text:'📷'});
+    if(canFor(m.id)&&F.assets){const cam=el('button',{type:'button',class:'fc-cam',title:(m.photo&&m.photo.id?'Change ':'Add ')+m.name+'\u2019s photo','aria-label':(m.photo&&m.photo.id?'Change ':'Add ')+m.name+'\u2019s photo',text:'📷'});
       cam.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();const inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.addEventListener('change',()=>setMemberPhoto(m.id,inp.files[0],cam));inp.click();});av.append(cam);}
     const card=el('a',{class:'fam-card',href:'#docs',style:'--mc:var(--'+pal[ci]+')'},el('div',{class:'fc-band'}),av,
       el('div',{class:'fc-body'},el('div',{class:'fc-name',text:m.name}),m.relation?el('span',{class:'fc-rel',text:m.relation}):null,
@@ -145,8 +157,8 @@ function showAge(){$('mb-age').textContent=ageOf($('mb-dob').value)||'–';}
 $('mb-dob').addEventListener('input',showAge);
 function renderMembers(){const b=$('mb-body');b.replaceChildren();
   F.members.forEach(m=>{const nd=Object.values(F.docs).filter(d=>!d.deleted&&d.member===m.id).length,nh=Object.values(F.health).filter(d=>!d.deleted&&d.member===m.id).length;
-    const ed=el('button',{type:'button',class:'ghost small',text:'Edit'});ed.disabled=!F.canWrite;ed.addEventListener('click',()=>{editMember=m.id;$('mb-first').value=m.first!=null?m.first:(m.name||'').split(' ')[0];$('mb-last').value=m.last!=null?m.last:(m.name||'').split(' ').slice(1).join(' ');$('mb-addr').value=m.address||'';$('mb-height').value=m.height||'';$('mb-weight').value=m.weight||'';$('mb-marks').value=m.marks||'';$('mb-tob').value=m.tob||'';$('mb-gothram').value=m.gothram||'';$('mb-rashi').value=m.rashi||'';$('mb-nak').value=m.nak||'';$('mb-about').value=m.about||'';setTimeout(showAge,0);mbPhoto=undefined;showPhotoPv('',!!(m.photo&&m.photo.id));if(m.photo&&m.photo.id&&window.MF_fetchFile)(PHOTO[m.photo.id]&&PHOTO[m.photo.id].url?Promise.resolve(PHOTO[m.photo.id].url):window.MF_fetchFile(m.photo).then(b=>URL.createObjectURL(b))).then(u=>showPhotoPv(u,true),()=>{});$('mb-rel').value=m.relation||'Other';$('mb-dob').value=m.dob||'';$('mb-blood').value=m.blood||'';$('mb-save').textContent='Save changes';$('mb-form-h').textContent='Edit '+m.name;$('mb-form').hidden=false;$('mb-form').scrollIntoView({behavior:'smooth',block:'start'});$('mb-first').focus();});
-    const rm=el('button',{type:'button',class:'ghost small',text:'Remove'});rm.disabled=!F.canWrite||nd+nh>0;rm.title=nd+nh?'Move or delete this person\u2019s documents and health records first':'';
+    const ed=el('button',{type:'button',class:'ghost small',text:'Edit'});ed.disabled=!canFor(m.id);if(ed.disabled&&isLimited())ed.title=OWN_ONLY;ed.addEventListener('click',()=>{editMember=m.id;$('mb-email').value=m.email||'';$('mb-first').value=m.first!=null?m.first:(m.name||'').split(' ')[0];$('mb-last').value=m.last!=null?m.last:(m.name||'').split(' ').slice(1).join(' ');$('mb-addr').value=m.address||'';$('mb-height').value=m.height||'';$('mb-weight').value=m.weight||'';$('mb-marks').value=m.marks||'';$('mb-tob').value=m.tob||'';$('mb-gothram').value=m.gothram||'';$('mb-rashi').value=m.rashi||'';$('mb-nak').value=m.nak||'';$('mb-about').value=m.about||'';setTimeout(showAge,0);mbPhoto=undefined;showPhotoPv('',!!(m.photo&&m.photo.id));if(m.photo&&m.photo.id&&window.MF_fetchFile)(PHOTO[m.photo.id]&&PHOTO[m.photo.id].url?Promise.resolve(PHOTO[m.photo.id].url):window.MF_fetchFile(m.photo).then(b=>URL.createObjectURL(b))).then(u=>showPhotoPv(u,true),()=>{});$('mb-rel').value=m.relation||'Other';$('mb-dob').value=m.dob||'';$('mb-blood').value=m.blood||'';$('mb-save').textContent='Save changes';$('mb-form-h').textContent='Edit '+m.name;$('mb-form').hidden=false;$('mb-form').scrollIntoView({behavior:'smooth',block:'start'});$('mb-first').focus();});
+    const rm=el('button',{type:'button',class:'ghost small',text:'Remove'});rm.disabled=!F.canWrite||isLimited()||nd+nh>0;rm.title=nd+nh?'Move or delete this person\u2019s documents and health records first':'';
     armed(rm,'Press again to remove',async()=>{F.members=F.members.filter(x=>x.id!==m.id);await saveMembers();render('members');});
     const pal=['g1','g3','g5','g6','g7','g8','g2','g11'];const ci=F.members.indexOf(m)%pal.length;const ini=((m.first||m.name||'?')[0]+((m.last||'')[0]||'')).toUpperCase();
     const tobTxt=m.tob?new Date('2000-01-01T'+m.tob).toLocaleTimeString('en-CA',{hour:'numeric',minute:'2-digit'}):'–';const dash=v=>v?String(v):'–';
@@ -163,9 +175,9 @@ function renderMembers(){const b=$('mb-body');b.replaceChildren();
       el('td',null,el('span',{class:'row',style:'gap:4px;flex-wrap:nowrap'},ed,rm))));});
   if(!F.members.length)b.append(el('tr',null,el('td',{colspan:'15',class:'muted',text:'No family members yet. Press + Add member and start with yourself.'})));
   const sg=$('mb-suggest');const owners=(window.MF_owners?window.MF_owners():[]).filter(n=>!F.members.some(m=>m.name.toLowerCase().startsWith(n.toLowerCase())));
-  sg.replaceChildren();if(owners.length&&F.canWrite){sg.append(el('span',{class:'muted',text:'From your bank accounts:'}));owners.forEach(n=>{const bt=el('button',{type:'button',class:'ghost small',text:'+ '+n});bt.addEventListener('click',async()=>{F.members.push({id:nid('m'),name:n,first:n,last:'',address:'',relation:'Other'});await saveMembers();render('members');});sg.append(bt);});}
-  sg.hidden=!sg.children.length;$('mb-save').disabled=!F.canWrite;$('mb-new').disabled=!F.canWrite;}
-$('mb-form').addEventListener('submit',async e=>{e.preventDefault();const first=$('mb-first').value.trim(),last=$('mb-last').value.trim();if(!first)return;const name=[first,last].filter(Boolean).join(' ');const rec={name,first,last,address:$('mb-addr').value.trim(),height:+$('mb-height').value||'',weight:+$('mb-weight').value||'',marks:$('mb-marks').value.trim(),tob:$('mb-tob').value,gothram:$('mb-gothram').value.trim(),rashi:$('mb-rashi').value,nak:$('mb-nak').value,about:$('mb-about').value.trim(),relation:$('mb-rel').value,dob:$('mb-dob').value,blood:$('mb-blood').value};
+  sg.replaceChildren();if(owners.length&&F.canWrite&&!isLimited()){sg.append(el('span',{class:'muted',text:'From your bank accounts:'}));owners.forEach(n=>{const bt=el('button',{type:'button',class:'ghost small',text:'+ '+n});bt.addEventListener('click',async()=>{F.members.push({id:nid('m'),name:n,first:n,last:'',address:'',relation:'Other'});await saveMembers();render('members');});sg.append(bt);});}
+  sg.hidden=!sg.children.length;$('mb-save').disabled=!F.canWrite;$('mb-new').disabled=!F.canWrite||isLimited();$('mb-email').disabled=isLimited();}
+$('mb-form').addEventListener('submit',async e=>{e.preventDefault();const first=$('mb-first').value.trim(),last=$('mb-last').value.trim();if(!first)return;const name=[first,last].filter(Boolean).join(' ');const rec={name,first,last,email:isLimited()?((F.members.find(x=>x.id===editMember)||{}).email||''):$('mb-email').value.trim().toLowerCase(),address:$('mb-addr').value.trim(),height:+$('mb-height').value||'',weight:+$('mb-weight').value||'',marks:$('mb-marks').value.trim(),tob:$('mb-tob').value,gothram:$('mb-gothram').value.trim(),rashi:$('mb-rashi').value,nak:$('mb-nak').value,about:$('mb-about').value.trim(),relation:$('mb-rel').value,dob:$('mb-dob').value,blood:$('mb-blood').value};
   const prev=editMember?(F.members.find(m=>m.id===editMember)||{}).photo:null;
   if(mbPhoto instanceof Blob){if(!F.assets){msg('mb-msg','Photo storage is not available here.',true);return;}try{msg('mb-msg','Saving photo…');const r=await F.assets.upload(new File([mbPhoto],'photo-'+first.toLowerCase()+'.jpg',{type:'image/jpeg'}),{type:'image/jpeg'});rec.photo={id:r.id,ct:'image/jpeg'};PHOTO[r.id]={url:URL.createObjectURL(mbPhoto),p:Promise.resolve()};if(prev&&prev.id)dropAssets([prev]);}catch(err){msg('mb-msg','Could not save the photo: '+(err.message||err.code),true);return;}}
   else if(mbPhoto===null){rec.photo=null;if(prev&&prev.id)dropAssets([prev]);}
@@ -186,7 +198,7 @@ $('dc-cancel').addEventListener('click',()=>{$('dc-form').hidden=true;});
 $('dc-file').addEventListener('change',async()=>{await uploadFiles($('dc-file'),F.pendDoc,'dc-msg');fileChips(F.pendDoc,$('dc-files'),true);});
 $('dc-type').addEventListener('change',numMode);
 $('dc-last4').addEventListener('input',()=>{const v=$('dc-last4').value.replace(/[^0-9A-Za-z]/g,'').slice(-4);if(v!==$('dc-last4').value)$('dc-last4').value=v;});
-$('dc-form').addEventListener('submit',async e=>{e.preventDefault();if(!F.db)return;const id=F.editDoc||nid('doc');const old=F.docs[id]||{};
+$('dc-form').addEventListener('submit',async e=>{e.preventDefault();if(!F.db)return;if(isLimited()&&!canFor($('dc-member').value)){alertBar(OWN_ONLY+'.');return;}const id=F.editDoc||nid('doc');const old=F.docs[id]||{};
   const rec={member:$('dc-member').value,type:$('dc-type').value,title:$('dc-title').value.trim(),nameOn:$('dc-name').value.trim(),last4:FIN_T.includes($('dc-type').value)?$('dc-last4').value.trim():'',number:FIN_T.includes($('dc-type').value)?'':$('dc-num').value.trim(),issued:$('dc-issued').value,expiry:$('dc-expiry').value,remind:+$('dc-remind').value,notes:$('dc-notes').value.trim(),details:parseDetails($('dc-details').value),files:F.pendDoc,doneExpiry:old.doneExpiry===$('dc-expiry').value?old.doneExpiry:'',createdAt:old.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
   const gone=(old.files||[]).filter(f=>!F.pendDoc.some(p=>p.id===f.id));
   try{await F.db.doc('fdocs/'+id).set(rec);F.docs[id]=rec;await dropAssets(gone);$('dc-form').hidden=true;msg('dc-msg','');render('docs');}catch(err){msg('dc-msg','Could not save: '+(err.message||err.code),true);}});
@@ -250,20 +262,20 @@ function renderDocs(){const q=$('dc-q').value.trim().toLowerCase();const list=$(
   let gf=$('dc-grpf');if(!gf){gf=el('div',{id:'dc-grpf',class:'row dgchips',role:'group','aria-label':'Document sections'});list.before(gf);}
   const chip=(k,label,n)=>{const b=el('button',{type:'button',class:'dgchip'+(F.cat===k?' on':'')+(n?'':' empty'),text:label+' '+(n||0)});b.setAttribute('aria-pressed',String(F.cat===k));b.addEventListener('click',()=>{F.cat=k;renderDocs();});return b;};
   gf.replaceChildren(chip('','All',base.length),...SECT.map(x=>chip(x[0],x[1],sc[x[0]])));
-  if(F.cat&&!rows.length){const x=SECT.find(x=>x[0]===F.cat);const add=el('button',{type:'button',text:'+ Add '+x[1].toLowerCase()+' document'});add.disabled=!F.canWrite;
+  if(F.cat&&!rows.length){const x=SECT.find(x=>x[0]===F.cat);const add=el('button',{type:'button',text:'+ Add '+x[1].toLowerCase()+' document'});add.disabled=!canAdd();
     add.addEventListener('click',()=>{openDocForm(null);$('dc-type').value=x[2][0][1][0];numMode();});
     list.append(el('div',{class:'empty-sec'},el('p',{class:'muted',style:'margin:0 0 8px',text:'No '+x[1].toLowerCase()+' documents'+(F.who?' for '+memName(F.who):'')+' yet.'}),add));}
   let lastS=null,lastG=null;
   rows.forEach(([id,d])=>{const P=placeOf(d.type);const S=SECT[P[0]];const G=S[2][P[1]][0];
     if(S[0]!==lastS){lastS=S[0];lastG=null;list.append(el('h3',{class:'dsec',text:S[1]+' documents ('+sc[S[0]]+')'}));}
     if(G&&G!==lastG){lastG=G;list.append(el('h4',{class:'dgrp',text:G}));}const n=d.expiry?daysTo(d.expiry):null;const st=n==null?null:n<0?['over','Expired '+fmtD(d.expiry)]:!noRem(d)&&n<=(+d.remind||60)?['soon','Expires '+fmtD(d.expiry)+' ('+when(n)+')']:['ok','Valid to '+fmtD(d.expiry)];
-    const ed=el('button',{type:'button',class:'ghost small',text:'Edit'});ed.disabled=!F.canWrite;ed.addEventListener('click',()=>openDocForm(id));
-    const del=el('button',{type:'button',class:'ghost small',text:'Delete'});del.disabled=!F.canWrite;armed(del,'Press again to delete',async()=>{try{await F.db.doc('fdocs/'+id).delete();await dropAssets(d.files);delete F.docs[id];render('docs');}catch(e){alertBar('Could not delete: '+(e.message||e.code));}});
+    const ed=el('button',{type:'button',class:'ghost small',text:'Edit'});ed.disabled=!canFor(d.member);if(ed.disabled&&isLimited())ed.title=OWN_ONLY;ed.addEventListener('click',()=>openDocForm(id));
+    const del=el('button',{type:'button',class:'ghost small',text:'Delete'});del.disabled=!canFor(d.member);armed(del,'Press again to delete',async()=>{try{await F.db.doc('fdocs/'+id).delete();await dropAssets(d.files);delete F.docs[id];render('docs');}catch(e){alertBar('Could not delete: '+(e.message||e.code));}});
     const fb=el('div',{class:'row',style:'gap:6px'});fileChips(d.files||[],fb,false,(d.title||d.type)+' · '+memName(d.member));const pv=(d.files||[]).length&&window.MF_inline?window.MF_inline(d.files,(d.title||d.type)+' · '+memName(d.member)):null;
     list.append(el('article',{class:'card'},el('div',{class:'row',style:'justify-content:space-between;gap:6px'},el('div',null,el('div',{class:'ag-t',text:d.title||d.type}),el('div',{class:'small muted',text:[memName(d.member),d.title?d.type:'',d.last4?'ending '+d.last4:''].filter(Boolean).join(' · ')}),d.number?numRow(d.number):null),st?el('span',{class:'due '+st[0],text:st[1]}):null),
       d.nameOn||d.issued?el('div',{class:'small',text:[d.nameOn?'Name: '+d.nameOn:'',d.issued?'Issued '+fmtD(d.issued):''].filter(Boolean).join(' · ')}):null,d.notes?el('div',{class:'small muted',text:d.notes}):null,detailsBox(d.details),pv,fb,el('div',{class:'row',style:'gap:4px'},ed,del)));});
   if(!rows.length&&!F.cat)list.append(el('p',{class:'muted',style:'margin:0',text:F.loaded?(q?'No document matches.':'No documents yet. Press + Add document.'):'Loading…'}));
-  $('dc-new').disabled=!F.canWrite;$('dc-import').hidden=!F.canWrite;}
+  $('dc-new').disabled=!canAdd();$('dc-import').hidden=!F.canWrite||isLimited();}
 $('dc-q').addEventListener('input',()=>renderDocs());
 
 // ---------- DATES ----------
@@ -274,14 +286,14 @@ function openDateForm(id,pre){F.editDate=id||null;const d=id?F.dates[id]:(pre||{
   $('dt-form').hidden=false;$('dt-title').focus();}
 $('dt-new').addEventListener('click',()=>openDateForm(null));
 $('dt-cancel').addEventListener('click',()=>{$('dt-form').hidden=true;});
-$('dt-form').addEventListener('submit',async e=>{e.preventDefault();if(!F.db)return;const id=F.editDate||nid('dt');const old=F.dates[id]||{};
+$('dt-form').addEventListener('submit',async e=>{e.preventDefault();if(!F.db)return;if(isLimited()&&!canFor($('dt-member').value)){alertBar(OWN_ONLY+'.');return;}const id=F.editDate||nid('dt');const old=F.dates[id]||{};
   const rec={title:$('dt-title').value.trim(),kind:$('dt-kind').value,member:$('dt-member').value,date:$('dt-date').value,repeat:$('dt-repeat').value,amount:+$('dt-amount').value||0,phone:$('dt-phone').value.trim(),notes:$('dt-notes').value.trim(),done:old.done||{},src:old.src||'',createdAt:old.createdAt||new Date().toISOString()};
   try{await F.db.doc('fdates/'+id).set(rec);F.dates[id]=rec;$('dt-form').hidden=true;render('dates');}catch(err){msg('dt-msg','Could not save: '+(err.message||err.code),true);}});
 function nextOcc(it){const t=today();const o=occs(it,t,addDays(t,800));return o[0]||(it.repeat==='none'?it.date:null);}
 function renderDates(){const kf=$('dt-kindf').value;const b=$('dt-body');b.replaceChildren();
   const rows=Object.entries(F.dates).filter(([,d])=>!d.deleted&&(!kf||d.kind===kf)&&(!F.who||!d.member||d.member===F.who)).map(([id,d])=>[id,d,nextOcc(d)]).sort((a,b)=>(a[2]||'9').localeCompare(b[2]||'9'));
-  rows.forEach(([id,d,nx])=>{const n=nx?daysTo(nx):null;const ed=el('button',{type:'button',class:'ghost small',text:'Edit'});ed.disabled=!F.canWrite;ed.addEventListener('click',()=>openDateForm(id));
-    const del=el('button',{type:'button',class:'ghost small',text:'Delete'});del.disabled=!F.canWrite;armed(del,'Press again',async()=>{try{await F.db.doc('fdates/'+id).delete();delete F.dates[id];render('dates');}catch(e){alertBar('Could not delete: '+(e.message||e.code));}});
+  rows.forEach(([id,d,nx])=>{const n=nx?daysTo(nx):null;const ed=el('button',{type:'button',class:'ghost small',text:'Edit'});ed.disabled=!canFor(d.member);if(ed.disabled&&isLimited())ed.title=OWN_ONLY;ed.addEventListener('click',()=>openDateForm(id));
+    const del=el('button',{type:'button',class:'ghost small',text:'Delete'});del.disabled=!canFor(d.member);armed(del,'Press again',async()=>{try{await F.db.doc('fdates/'+id).delete();delete F.dates[id];render('dates');}catch(e){alertBar('Could not delete: '+(e.message||e.code));}});
     const a={src:'date',id,date:nx||d.date,title:d.title,kind:d.kind,amount:d.amount};
     b.append(el('tr',{'data-next':nx||'9'},el('td',null,el('div',{text:nx?fmtDM(nx):fmtD(d.date)}),n!=null?el('div',{class:'small '+(n<0?'bad':n<=7?'warn':'muted'),text:when(n)}):null),el('td',null,el('b',{text:d.title}),d.notes?el('div',{class:'small muted',text:d.notes}):null),el('td',{text:KIND_L[d.kind]||d.kind}),el('td',{text:d.member?memName(d.member):'Whole family'}),
       el('td',{text:d.repeat==='monthly'?'Monthly':d.repeat==='yearly'?'Yearly':'Once'}),el('td',{class:'n',text:d.amount?money(d.amount):''}),el('td',null,el('span',{class:'row',style:'gap:4px;flex-wrap:nowrap'},el('a',{class:'small',href:gcal(a),target:'_blank',rel:'noopener',text:'Google Calendar'}),ed,del))));});
@@ -292,11 +304,11 @@ function renderDates(){const kf=$('dt-kindf').value;const b=$('dt-body');b.repla
   if(!rows.length)b.append(el('tr',null,el('td',{colspan:'7',class:'muted',text:F.loaded?'No dates yet. Press + Add date, or add bills from the list below.':'Loading…'})));
   // suggestions from statements
   const sg=window.MF_bills?window.MF_bills():[];const have=new Set(Object.values(F.dates).filter(d=>!d.deleted).map(d=>d.src).filter(Boolean));const sb=$('dt-sugg');sb.replaceChildren();
-  sg.filter(s=>!have.has(s.key)).forEach(s=>{const add=el('button',{type:'button',class:'ghost small',text:'Add reminder'});add.disabled=!F.canWrite||!F.db;
+  sg.filter(s=>!have.has(s.key)).forEach(s=>{const add=el('button',{type:'button',class:'ghost small',text:'Add reminder'});add.disabled=!F.canWrite||isLimited()||!F.db;
     add.addEventListener('click',async()=>{const t=today();const d=parse(t);let due=new Date(d.getFullYear(),d.getMonth(),Math.min(s.day,28));if(ymd(due)<t)due=new Date(d.getFullYear(),d.getMonth()+1,Math.min(s.day,28));
       const id=nid('dt');const rec={title:s.name,kind:'bill',member:'',date:ymd(due),repeat:'monthly',amount:Math.round(s.amount),phone:'',notes:'From statements: '+s.cat,done:{},src:s.key,createdAt:new Date().toISOString()};try{await F.db.doc('fdates/'+id).set(rec);F.dates[id]=rec;render('dates');}catch(e){alertBar('Could not save: '+(e.message||e.code));}});
     sb.append(el('tr',null,el('td',null,el('b',{text:s.name})),el('td',{text:s.cat}),el('td',{class:'n',text:String(s.day)}),el('td',{class:'n',text:money(s.amount)}),el('td',{class:'n',text:String(s.months)}),el('td',null,add)));});
-  $('dt-sugg-wrap').hidden=!sb.children.length;$('dt-new').disabled=!F.canWrite;renderFound();}
+  $('dt-sugg-wrap').hidden=!sb.children.length;$('dt-new').disabled=!canAdd();renderFound();}
 $('dt-kindf').addEventListener('change',()=>renderDates());
 // birthdays and anniversaries read from saved documents
 const MON={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
@@ -324,11 +336,11 @@ function foundDates(){const out=[];const docs=Object.values(F.docs).filter(d=>!d
 async function addFound(f){if(f.kind==='birthday'){F.members=F.members.map(m=>m.id===f.member.id?{...m,dob:f.date}:m);await saveMembers();}
   else{const id=nid('dt');const rec={title:f.title,kind:'anniversary',member:'',date:f.date,repeat:'yearly',amount:0,phone:'',notes:'From '+f.from.join(', '),done:{},src:f.key,createdAt:new Date().toISOString()};await F.db.doc('fdates/'+id).set(rec);F.dates[id]=rec;}}
 function renderFound(){const b=$('dt-found');if(!b)return;const L=foundDates();b.replaceChildren();
-  L.forEach(f=>{const add=el('button',{type:'button',class:'ghost small',text:f.kind==='birthday'?(f.member.dob?'Use this date':'Add birthday'):'Add anniversary'});add.disabled=!F.canWrite||!F.db;
+  L.forEach(f=>{const add=el('button',{type:'button',class:'ghost small',text:f.kind==='birthday'?(f.member.dob?'Use this date':'Add birthday'):'Add anniversary'});add.disabled=!canFor(f.member.id)||!F.db;
     add.addEventListener('click',async()=>{add.disabled=true;try{await addFound(f);render('dates');}catch(e){add.disabled=false;alertBar('Could not save: '+(e.message||e.code));}});
     b.append(el('tr',null,el('td',null,el('b',{text:f.title}),f.note?el('div',{class:'small warn',text:f.note}):null),el('td',{text:fmtD(f.date)}),el('td',{class:'small muted',text:f.from.join(', ')}),el('td',null,add)));});
   (F.foundStatus||[]).forEach(x=>b.append(el('tr',null,el('td',null,el('b',{text:x.m.name+'\u2019s birthday'})),el('td',{class:'muted',text:'–'}),el('td',{class:'small muted',text:x.text}),el('td',null,el('a',{class:'small',href:'#members',text:'Open Family'})))));
-  $('dt-found-wrap').hidden=!b.children.length;$('dt-found-all').disabled=!F.canWrite||!F.db||!L.some(f=>!(f.kind==='birthday'&&f.member.dob));}
+  $('dt-found-wrap').hidden=!b.children.length;$('dt-found-all').disabled=!F.canWrite||isLimited()||!F.db||!L.some(f=>!(f.kind==='birthday'&&f.member.dob));}
 $('dt-found-all').addEventListener('click',async()=>{const L=foundDates().filter(f=>!(f.kind==='birthday'&&f.member.dob));$('dt-found-all').disabled=true;let n=0;
   try{const bd=L.filter(f=>f.kind==='birthday');if(bd.length){F.members=F.members.map(m=>{const f=bd.find(x=>x.member.id===m.id);return f?{...m,dob:f.date}:m;});await saveMembers();n+=bd.length;}
     for(const f of L.filter(f=>f.kind!=='birthday')){await addFound(f);n++;}msg('dt-found-msg','Added '+n+(n===1?' date':' dates'));}catch(e){msg('dt-found-msg','Could not save: '+(e.message||e.code),true);}render('dates');});
@@ -350,7 +362,7 @@ function openHealthForm(id){if(!F.members.length){location.hash='#members';alert
 $('hl-new').addEventListener('click',()=>openHealthForm(null));$('hl-cancel').addEventListener('click',()=>{$('hl-form').hidden=true;});
 $('hl-addtest').addEventListener('click',()=>{$('hl-tests').append(testRow());});
 $('hl-file').addEventListener('change',async()=>{await uploadFiles($('hl-file'),F.pendHealth,'hl-msg');fileChips(F.pendHealth,$('hl-files'),true);});
-$('hl-form').addEventListener('submit',async e=>{e.preventDefault();if(!F.db)return;const id=F.editHealth||nid('h');const old=F.health[id]||{};
+$('hl-form').addEventListener('submit',async e=>{e.preventDefault();if(!F.db)return;if(isLimited()&&!canFor($('hl-member').value)){alertBar(OWN_ONLY+'.');return;}const id=F.editHealth||nid('h');const old=F.health[id]||{};
   const num=v=>v===''||v==null?null:+v;const tests=[...$('hl-tests').querySelectorAll('tr')].map(tr=>({name:tr.querySelector('.t-name').value.trim(),value:num(tr.querySelector('.t-value').value),unit:tr.querySelector('.t-unit').value.trim(),lo:num(tr.querySelector('.t-lo').value),hi:num(tr.querySelector('.t-hi').value)})).filter(t=>t.name&&t.value!=null);
   const rec={member:$('hl-member').value,kind:$('hl-kind').value,date:$('hl-date').value,title:$('hl-title').value.trim(),doctor:$('hl-doctor').value.trim(),notes:$('hl-notes').value.trim(),tests,files:F.pendHealth,createdAt:old.createdAt||new Date().toISOString()};
   const gone=(old.files||[]).filter(f=>!F.pendHealth.some(p=>p.id===f.id));
@@ -358,13 +370,13 @@ $('hl-form').addEventListener('submit',async e=>{e.preventDefault();if(!F.db)ret
 const flag=t=>t.hi!=null&&t.value>t.hi?'H':t.lo!=null&&t.value<t.lo?'L':'';
 function renderHealth(){const kf=$('hl-kindf').value;const list=$('hl-list');list.replaceChildren();
   const rows=Object.entries(F.health).filter(([,h])=>!h.deleted&&(!F.who||h.member===F.who)&&(!kf||h.kind===kf)).sort((a,b)=>b[1].date.localeCompare(a[1].date));
-  rows.forEach(([id,h])=>{const ed=el('button',{type:'button',class:'ghost small',text:'Edit'});ed.disabled=!F.canWrite;ed.addEventListener('click',()=>openHealthForm(id));
-    const del=el('button',{type:'button',class:'ghost small',text:'Delete'});del.disabled=!F.canWrite;armed(del,'Press again to delete',async()=>{try{await F.db.doc('fhealth/'+id).delete();await dropAssets(h.files);delete F.health[id];render('health');}catch(e){alertBar('Could not delete: '+(e.message||e.code));}});
+  rows.forEach(([id,h])=>{const ed=el('button',{type:'button',class:'ghost small',text:'Edit'});ed.disabled=!canFor(h.member);if(ed.disabled&&isLimited())ed.title=OWN_ONLY;ed.addEventListener('click',()=>openHealthForm(id));
+    const del=el('button',{type:'button',class:'ghost small',text:'Delete'});del.disabled=!canFor(h.member);armed(del,'Press again to delete',async()=>{try{await F.db.doc('fhealth/'+id).delete();await dropAssets(h.files);delete F.health[id];render('health');}catch(e){alertBar('Could not delete: '+(e.message||e.code));}});
     const fb=el('div',{class:'row',style:'gap:6px'});fileChips(h.files||[],fb,false,(h.title||h.kind)+' · '+memName(h.member));const pv=(h.files||[]).length&&window.MF_inline?window.MF_inline(h.files,(h.title||h.kind)+' · '+memName(h.member)):null;
     const tests=(h.tests||[]).length?el('div',{class:'row small',style:'gap:4px 14px'},...h.tests.map(t=>{const f=flag(t);return el('span',{class:f?'bad':''},t.name+' ',el('b',{text:nf.format(t.value)+(t.unit?' '+t.unit:'')+(f?' '+f:'')}));})):null;
     list.append(el('article',{class:'card'},el('div',{class:'row',style:'justify-content:space-between;gap:6px'},el('div',null,el('div',{class:'ag-t',text:h.title||h.kind}),el('div',{class:'small muted',text:[fmtD(h.date),memName(h.member),h.title?h.kind:'',h.doctor].filter(Boolean).join(' · ')}))),tests,h.notes?el('div',{class:'small muted',text:h.notes}):null,pv,fb,el('div',{class:'row',style:'gap:4px'},ed,del)));});
   if(!rows.length)list.append(el('p',{class:'muted',style:'margin:0',text:F.loaded?'No health records yet. Press + Add record.':'Loading…'}));
-  $('hl-new').disabled=!F.canWrite;renderTrends();}
+  $('hl-new').disabled=!canAdd();renderTrends();}
 $('hl-kindf').addEventListener('change',()=>renderHealth());
 function renderTrends(){const who=$('tr-who').value;const pts={};Object.values(F.health).forEach(h=>{if(h.deleted||(who&&h.member!==who))return;(h.tests||[]).forEach(t=>{(pts[t.name]=pts[t.name]||[]).push({date:h.date,...t});});});
   const names=Object.keys(pts).sort();const ts=$('tr-test');const cur=ts.value;ts.replaceChildren(...names.map(n=>new Option(n+' ('+pts[n].length+')',n)));if(names.includes(cur))ts.value=cur;
@@ -411,10 +423,10 @@ function renderVitals(){const who=$('vt-who').value;const unit=$('vt-unit').valu
   $('vt-bp').replaceChildren(bpP.length?lineChart([{pts:bpP.map(v=>({x:v.at.slice(0,10),y:v.sys,lab:v.at.replace('T',' ')+': '+v.sys+'/'+v.dia})),color:'var(--bad)'},{pts:bpP.map(v=>({x:v.at.slice(0,10),y:v.dia,lab:v.at.replace('T',' ')+': '+v.sys+'/'+v.dia})),color:'var(--sky)'}],{lines:[135,85],label:'Blood pressure'}):el('p',{class:'muted small',style:'margin:0',text:'No BP readings yet.'}));
   const sgP=last.filter(v=>v.sugar!=null);const cv=v=>unit==='mgdl'?Math.round(toMg(v)):v;
   $('vt-sg').replaceChildren(sgP.length?lineChart([{pts:sgP.map(v=>({x:v.at.slice(0,10),y:cv(v.sugar),lab:v.at.replace('T',' ')+': '+sugarTxt(v.sugar)+' ('+v.sugarWhen+')'})),color:'var(--income)'}],{band:unit==='mgdl'?[72,126]:[4,7],label:'Sugar'}):el('p',{class:'muted small',style:'margin:0',text:'No sugar readings yet.'}));
-  const b=$('vt-body');b.replaceChildren(...V.slice(0,200).map(([id,v])=>{const del=el('button',{type:'button',class:'ghost small',text:'Delete'});del.disabled=!F.canWrite;armed(del,'Press again',async()=>{try{await F.db.doc('fvitals/'+id).delete();delete F.vitals[id];renderVitals();}catch(e){alertBar('Could not delete: '+(e.message||e.code));}});
+  const b=$('vt-body');b.replaceChildren(...V.slice(0,200).map(([id,v])=>{const del=el('button',{type:'button',class:'ghost small',text:'Delete'});del.disabled=!canFor(v.member);armed(del,'Press again',async()=>{try{await F.db.doc('fvitals/'+id).delete();delete F.vitals[id];renderVitals();}catch(e){alertBar('Could not delete: '+(e.message||e.code));}});
     return el('tr',null,el('td',{text:parse(v.at).toLocaleDateString('en-CA',{day:'numeric',month:'short',year:'numeric'})+', '+v.at.slice(11,16)}),el('td',{class:'n'+(v.sys>=135||v.dia>=85?' warn':''),text:v.sys!=null?v.sys+'/'+v.dia:''}),el('td',{class:'n',text:v.pulse!=null?String(v.pulse):''}),el('td',{class:'n',text:sugarTxt(v.sugar)}),el('td',{text:v.sugarWhen||''}),el('td',null,del));}));
   if(!V.length)b.append(el('tr',null,el('td',{colspan:'6',class:'muted',text:F.members.length?'No readings for this person yet.':'Add a family member first.'})));
-  $('vt-save').disabled=!F.canWrite||!who;}
+  $('vt-save').disabled=!canFor(who)||!who;}
 $('vt-csv').addEventListener('click',()=>{const who=$('vt-who').value;saveCsv('bp-sugar-'+memName(who).toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.csv',[['Date and time','BP upper','BP lower','Pulse','Sugar (mmol/L)','Sugar (mg/dL)','Taken'],...Object.values(F.vitals).filter(v=>!v.deleted&&v.member===who).sort((a,b)=>a.at.localeCompare(b.at)).map(v=>[v.at.replace('T',' '),v.sys??'',v.dia??'',v.pulse??'',v.sugar??'',v.sugar!=null?Math.round(toMg(v.sugar)):'',v.sugarWhen||''])]);});
 
 // ---------- quick-add links on Home ----------
