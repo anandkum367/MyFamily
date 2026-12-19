@@ -31,11 +31,15 @@ async function resolve(){
   const seen=new Map();
   try{(await X.be.findByProp('mfFamily','1')).forEach(f=>seen.set(f.id,f));}catch(_){}
   const join=(location.hash.match(/join=([\w-]+)/)||[])[1];const saved=ls.get('mf-fam');
-  for(const id of [join,saved].filter(Boolean)){if(seen.has(id))continue;try{const f=await X.be.get(id);seen.set(f.id,f);}catch(_){}}
-  const fams=[];for(const f of seen.values()){try{const fam=await loadFamily(f);const u=fam.users.find(u=>u.email===X.me.email);if(u){fam.myRole=u.role;fams.push(fam);}}catch(_){}}
+  let joinErr='';for(const id of [join,saved].filter(Boolean)){if(seen.has(id))continue;try{const f=await X.be.get(id);seen.set(f.id,f);}catch(e){if(id===join)joinErr=e.message||String(e);}}
+  const fams=[];let notListed='';for(const f of seen.values()){try{const fam=await loadFamily(f);const u=fam.users.find(u=>u.email===X.me.email);if(u){fam.myRole=u.role;fams.push(fam);}else if(f.id===join)notListed=fam.name;}catch(e){if(f.id===join)joinErr=e.message||String(e);}}
   X.families=fams;if(fams.length)return true;
   const canGrant=X.be.requestShared&&!X.be.hasShared();$('wait-grant').hidden=$('wait-grant-t').hidden=!canGrant;
-  if(join){showGate('wait');$('gate-wait-t').textContent='This invite link could not be opened with '+X.me.email+'. Make sure you signed in with the email address the invite was sent to. If you just got the invite, wait a minute and press Try again.';return false;}
+  if(join){showGate('wait');let t='This invite link could not be opened with '+X.me.email+'. ';
+    if(notListed)t+='The folder opened, but '+X.me.email+' is not on the list of people in '+notListed+'. Ask the Admin to add this exact email address.';
+    else if(canGrant)t+=X.be.askedShared&&X.be.askedShared()?'Google did not give MyFamily access to the shared folder. Press the button below again, and this time tick the Google Drive box.':'Press the button below once so MyFamily can open the folder your Admin shared with you.';
+    else t+='Make sure you signed in with the email address the invite was sent to, and that the Admin has added it. If you just got the invite, wait a minute and press Try again.'+(joinErr?' (Google said: '+joinErr+')':'');
+    $('gate-wait-t').textContent=t;return false;}
   if(X.root){showGate('wait');$('gate-wait-t').textContent='You are signed in as '+X.me.email+', but no family has been shared with you yet. Ask the family Admin to add you, then open the invite link from their email.';return false;}
   showGate('setup');return false;
 }
@@ -82,6 +86,18 @@ async function removeAdmin(email){if(X.registry.admins.length<2)throw new Error(
 
 function confirmBtn(label,confirmLabel,fn){const b=el('button',{type:'button',class:'ghost small',text:label});b.addEventListener('click',async()=>{if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent=confirmLabel;setTimeout(()=>{b.dataset.armed='';b.textContent=label;},4000);return;}b.disabled=true;try{await fn();}catch(e){amsg(e.message,true);b.disabled=false;}});return b;}
 function amsg(t,bad){const m=$('ad-msg');if(!m)return;m.textContent=t||'';m.className='small '+(bad?'bad':'ok-t');}
+function inviteMail(fam,u){const link=inviteLink(fam);const who=(u.name||'').split(' ')[0]||'there';
+  const sub='Your invite to the '+fam.name+' family on MyFamily';
+  const body='Hi '+who+',\n\nYou have been added to the "'+fam.name+'" family on MyFamily as '+(ROLE_L[u.role]||u.role)+'.\n\n1. Open this link: '+link+'\n2. Press "Continue with Google" and sign in with '+u.email+'.\n3. Press "Allow access to the shared folder". If Google says the app is not verified, choose Advanced, then Go to MyFamily, and tick the Google Drive box.\n4. Set your 6-digit PIN for this device.\n\nOn an Android phone you can also install the MyFamily app.\n\n'+(X.me.name||'');
+  return{sub,body};}
+function emailBtns(fam,u){const m=inviteMail(fam,u);
+  const gm='https://mail.google.com/mail/?view=cm&fs=1&authuser='+encodeURIComponent(X.me.email)+'&to='+encodeURIComponent(u.email)+'&su='+encodeURIComponent(m.sub)+'&body='+encodeURIComponent(m.body);
+  const mt='mailto:'+encodeURIComponent(u.email)+'?subject='+encodeURIComponent(m.sub)+'&body='+encodeURIComponent(m.body);
+  // make sure the family folder is still shared with this person (repairs a missing share), without a second Drive email
+  const fix=()=>{X.be.share(fam.id,u.email,'writer','',true).then(()=>amsg('Opened an email to '+u.email+' with the invite link. Press Send in your mail.')).catch(e=>amsg('Email opened, but the folder could not be shared with '+u.email+': '+e.message,true));};
+  const a=el('a',{class:'btnlink small',href:gm,target:'_blank',rel:'noopener',text:'✉ Email invite',title:'Opens Gmail with the invite ready to send'});a.addEventListener('click',fix);
+  const b=el('a',{class:'small muted',href:mt,text:'other mail app',style:'margin-left:6px'});b.addEventListener('click',fix);
+  return el('span',{class:'row',style:'gap:4px;align-items:center;flex-wrap:nowrap'},a,b);}
 function copyBtn(text){const b=el('button',{type:'button',class:'ghost small',text:'Copy invite link'});b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(text);b.textContent='Copied';setTimeout(()=>b.textContent='Copy invite link',2000);}catch(_){prompt&&0;amsg(text);}});return b;}
 
 function renderAdmin(){const box=$('ad-body');if(!box)return;box.replaceChildren();const isAdmin=X.famRole==='admin';
@@ -96,7 +112,7 @@ function renderAdmin(){const box=$('ad-body');if(!box)return;box.replaceChildren
   const form=el('form',{class:'panel grid',style:'gap:10px'},el('h2',{text:'Add a person'}),
     el('div',{class:'row',style:'gap:10px;align-items:end'},el('label',{class:'f'},'Email',email),el('label',{class:'f'},'Name',nm),isAdmin?el('label',{class:'f'},'Family',famSel):null,el('label',{class:'f'},'Role',roleSel),add),
     el('p',{class:'small muted',style:'margin:0',text:'They get an email from Google Drive with the invite link. They sign in with that same email address, Google or Microsoft account.'}),el('div',{id:'ad-msg',class:'small'}));
-  form.addEventListener('submit',async e=>{e.preventDefault();add.disabled=true;amsg('Adding…');try{if(roleSel.value==='admin'){await addAdmin(email.value);}else{const fam=fams.find(f=>f.id===famSel.value)||X.fam;await addUser(fam,email.value,roleSel.value,nm.value.trim());}const who=email.value.trim();renderAdmin();amsg('Added '+who+'. Google Drive has emailed them the invite.');}catch(err){amsg(err.message,true);}add.disabled=false;});
+  form.addEventListener('submit',async e=>{e.preventDefault();add.disabled=true;amsg('Adding…');try{if(roleSel.value==='admin'){await addAdmin(email.value);}else{const fam=fams.find(f=>f.id===famSel.value)||X.fam;await addUser(fam,email.value,roleSel.value,nm.value.trim());}const who=email.value.trim();renderAdmin();amsg('Added '+who+'. Google Drive has emailed them the invite. To send your own email too, press ✉ Email invite next to their name.');}catch(err){amsg(err.message,true);}add.disabled=false;});
   box.append(form);
   // families with users
   fams.forEach(fam=>{const tb=el('tbody');
@@ -104,9 +120,9 @@ function renderAdmin(){const box=$('ad-body');if(!box)return;box.replaceChildren
       const rs=el('select',{'aria-label':'Role for '+u.email});rs.append(new Option('Member','member',false,u.role==='member'),new Option('Super User','super',false,u.role==='super'));rs.disabled=me;
       rs.addEventListener('change',async()=>{try{await setRole(fam,u.email,rs.value);amsg('Role updated.');}catch(e){amsg(e.message,true);}});
       tb.append(el('tr',null,el('td',null,el('b',{text:u.name||u.email.split('@')[0]}),el('div',{class:'small muted',text:u.email})),el('td',null,rs),el('td',{class:'small muted',text:u.addedAt?new Date(u.addedAt).toLocaleDateString('en-CA',{day:'numeric',month:'short',year:'numeric'}):''}),
-        el('td',null,me?el('span',{class:'small muted',text:'You'}):confirmBtn('Remove','Press again to remove',async()=>{await removeUser(fam,u.email);renderAdmin();amsg('Removed '+u.email+' from '+fam.name+'.');}))));});
+        el('td',null,me?null:emailBtns(fam,u)),el('td',null,me?el('span',{class:'small muted',text:'You'}):confirmBtn('Remove','Press again to remove',async()=>{await removeUser(fam,u.email);renderAdmin();amsg('Removed '+u.email+' from '+fam.name+'.');}))));});
     box.append(el('section',{class:'panel grid',style:'gap:10px'},el('div',{class:'row',style:'justify-content:space-between;align-items:center'},el('h2',{text:fam.name}),el('div',{class:'row',style:'gap:8px'},copyBtn(inviteLink(fam)),el('a',{class:'btnlink',href:X.be.folderUrl(fam.id),target:'_blank',rel:'noopener',text:'Open folder'}))),
-      el('div',{class:'tablewrap'},el('table',null,el('thead',null,el('tr',null,el('th',{text:'Person'}),el('th',{text:'Role'}),el('th',{text:'Added'}),el('th'))),tb))));});
+      el('div',{class:'tablewrap'},el('table',null,el('thead',null,el('tr',null,el('th',{text:'Person'}),el('th',{text:'Role'}),el('th',{text:'Added'}),el('th',{text:'Invite'}),el('th'))),tb))));});
   if(!isAdmin)return;
   // new family
   const fn=el('input',{type:'text',placeholder:'e.g. Kumar family (Chennai)'});const fb=el('button',{type:'submit',text:'Create family'});
