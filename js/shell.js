@@ -128,6 +128,20 @@ function emailBtns(fam,u){const m=inviteMail(fam,u);
   const a=el('a',{class:'btnlink small',href:gm,target:'_blank',rel:'noopener',text:'✉ Email invite',title:'Opens Gmail with the invite ready to send'});a.addEventListener('click',fix);
   const b=el('a',{class:'small muted',href:mt,text:'other mail app',style:'margin-left:6px'});b.addEventListener('click',fix);
   return el('span',{class:'row',style:'gap:4px;align-items:center;flex-wrap:nowrap'},a,b);}
+// Compare who the folder is really shared with in Google Drive against the people list, and share again with anyone missing.
+function shareCheckBtn(fam){const b=el('button',{type:'button',class:'ghost small',text:'Check sharing'});if(!X.be.perms)return null;
+  b.addEventListener('click',async()=>{b.disabled=true;amsg('Checking who '+fam.name+' is shared with in Google Drive…');
+    try{const ps=await X.be.perms(fam.id);const has=new Set(ps.filter(p=>p.type==='user'&&!p.deleted).map(p=>String(p.emailAddress||'').toLowerCase()));
+      const anyone=ps.find(p=>p.type==='anyone');const lines=[];const fixed=[],failed=[];
+      for(const u of fam.users){if(u.email===X.me.email||has.has(u.email))continue;
+        try{await X.be.share(fam.id,u.email,'writer','You have been added to the "'+fam.name+'" family on MyFamily. Open '+inviteLink(fam)+' and sign in with this email address.');fixed.push(u.email);}catch(e){failed.push(u.email+' ('+(e.message||e)+')');}}
+      lines.push('Shared in Drive with: '+([...has].join(', ')||'nobody')+'.');
+      if(anyone)lines.push('Note: the folder is also open to anyone with the link ('+anyone.role+'). That is not needed; you can turn it off in Drive.');
+      if(fixed.length)lines.push('Shared again with: '+fixed.join(', ')+'. Google has emailed them.');
+      if(failed.length)lines.push('Could not share with: '+failed.join('; '));
+      if(!fixed.length&&!failed.length)lines.push('Everyone on the list has access.');
+      amsg(lines.join(' '),!!failed.length);$('ad-msg').scrollIntoView({block:'nearest'});}
+    catch(e){amsg('Could not check sharing: '+(e.message||e),true);}b.disabled=false;});return b;}
 function copyBtn(text){const b=el('button',{type:'button',class:'ghost small',text:'Copy invite link'});b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(text);b.textContent='Copied';setTimeout(()=>b.textContent='Copy invite link',2000);}catch(_){prompt&&0;amsg(text);}});return b;}
 
 function renderAdmin(){const box=$('ad-body');if(!box)return;box.replaceChildren();const isAdmin=X.famRole==='admin';
@@ -153,7 +167,7 @@ function renderAdmin(){const box=$('ad-body');if(!box)return;box.replaceChildren
       rs.addEventListener('change',async()=>{try{await setRole(fam,u.email,rs.value);amsg('Role updated.');}catch(e){amsg(e.message,true);}});
       tb.append(el('tr',null,el('td',null,el('b',{text:u.name||u.email.split('@')[0]}),el('div',{class:'small muted',text:u.email})),el('td',null,rs),el('td',{class:'small muted',text:u.addedAt?new Date(u.addedAt).toLocaleDateString('en-CA',{day:'numeric',month:'short',year:'numeric'}):''}),
         el('td',null,me?null:emailBtns(fam,u)),el('td',null,me?el('span',{class:'small muted',text:'You'}):confirmBtn('Remove','Press again to remove',async()=>{await removeUser(fam,u.email);renderAdmin();amsg('Removed '+u.email+' from '+fam.name+'.');}))));});
-    box.append(el('section',{class:'panel grid',style:'gap:10px'},el('div',{class:'row',style:'justify-content:space-between;align-items:center'},el('div',null,el('h2',{text:fam.name}),el('div',{class:'small muted',text:'Folder '+fam.id.slice(0,6)+'… · this is the code shown in the invite link'})),el('div',{class:'row',style:'gap:8px'},copyBtn(inviteLink(fam)),el('a',{class:'btnlink',href:X.be.folderUrl(fam.id),target:'_blank',rel:'noopener',text:'Open folder'}))),
+    box.append(el('section',{class:'panel grid',style:'gap:10px'},el('div',{class:'row',style:'justify-content:space-between;align-items:center'},el('div',null,el('h2',{text:fam.name}),el('div',{class:'small muted',text:'Folder '+fam.id.slice(0,6)+'… · this is the code shown in the invite link'})),el('div',{class:'row',style:'gap:8px'},shareCheckBtn(fam),copyBtn(inviteLink(fam)),el('a',{class:'btnlink',href:X.be.folderUrl(fam.id),target:'_blank',rel:'noopener',text:'Open folder'}))),
       el('div',{class:'tablewrap'},el('table',null,el('thead',null,el('tr',null,el('th',{text:'Person'}),el('th',{text:'Role'}),el('th',{text:'Added'}),el('th',{text:'Invite'}),el('th'))),tb))));});
   if(!isAdmin)return;
   // new family

@@ -84,6 +84,7 @@ const G={
   async blob(id){const r=await call(API+'/files/'+encodeURIComponent(id)+'?alt=media&supportsAllDrives=true',null,true);return r.blob();},
   async trash(id){return call(API+'/files/'+encodeURIComponent(id)+'?supportsAllDrives=true',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({trashed:true})});},
   async share(id,email,role,message,quiet){return call(API+'/files/'+encodeURIComponent(id)+'/permissions?sendNotificationEmail='+(quiet?'false':'true')+'&supportsAllDrives=true'+(message&&!quiet?'&emailMessage='+encodeURIComponent(message):''),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'user',role:role||'writer',emailAddress:email})});},
+  async perms(id){const r=await call(API+'/files/'+encodeURIComponent(id)+'/permissions?fields=permissions(id,type,emailAddress,role,pendingOwner,deleted)&supportsAllDrives=true');return r.permissions||[];},
   async unshare(id,email){const r=await call(API+'/files/'+encodeURIComponent(id)+'/permissions?fields=permissions(id,emailAddress,role)&supportsAllDrives=true');const p=(r.permissions||[]).filter(x=>String(x.emailAddress||'').toLowerCase()===email.toLowerCase()&&x.role!=='owner');
     for(const x of p)await call(API+'/files/'+encodeURIComponent(id)+'/permissions/'+x.id+'?supportsAllDrives=true',{method:'DELETE'});return p.length;},
   fileUrl(id){return 'https://drive.google.com/file/d/'+encodeURIComponent(id)+'/view';},
