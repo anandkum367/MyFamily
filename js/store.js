@@ -9,18 +9,31 @@ const fileName=c=>'data-'+c+'.json';
 function createStore(ctx){
   // ctx: {be, folderId, role, email}
   const be=ctx.be;const C={};let index=null,filesFolder=null,pollTimer=null,busy=0;
-  async function loadIndex(){const kids=await be.children(ctx.folderId);index={};kids.forEach(f=>{index[f.name]=f;});return index;}
+  // A folder can hold two files with the same name (e.g. saved by someone who could not see the first one).
+  // Use the biggest as the main file and read the others too, so no records are lost.
+  let dups={};
+  async function loadIndex(){const kids=await be.children(ctx.folderId);index={};dups={};const by={};
+    kids.forEach(f=>{(by[f.name]=by[f.name]||[]).push(f);});
+    for(const n in by){const l=by[n].sort((a,b)=>(+b.size||0)-(+a.size||0)||String(a.createdTime||a.modifiedTime||'').localeCompare(String(b.createdTime||b.modifiedTime||'')));index[n]=l[0];if(l.length>1)dups[n]=l.slice(1);}
+    return index;}
+  // returns {docs, gone}: gone lists ids deleted from the main file, so an extra copy cannot bring them back
+  async function readMerged(name){const f=index[name];if(!f)return{docs:{},gone:[]};const d=await be.readJson(f.id);const gone=(d&&d.gone)||[];let out={};
+    for(const x of (dups[name]||[]).slice().reverse()){try{const e=await be.readJson(x.id);Object.assign(out,(e&&e.docs)||{});}catch(_){}}
+    gone.forEach(id=>delete out[id]);return{docs:Object.assign(out,(d&&d.docs)||{}),gone};}
   function coll(c){return C[c]||(C[c]={docs:{},subs:new Set(),loaded:null,chain:Promise.resolve(),mtime:''});}
   async function readColl(c){if(!index)await loadIndex();const f=index[fileName(c)];const o=coll(c);
-    if(!f){o.docs={};o.mtime='';return o;}const data=await be.readJson(f.id);o.docs=(data&&data.docs)||{};o.mtime=f.modifiedTime||'';return o;}
+    if(!f){o.docs={};o.mtime='';return o;}o.docs=(await readMerged(fileName(c))).docs;o.mtime=f.modifiedTime||'';return o;}
   function ensure(c){const o=coll(c);if(!o.loaded)o.loaded=readColl(c).catch(e=>{o.loaded=null;throw e;});return o.loaded;}
   function notify(c){const o=coll(c);o.subs.forEach(fn=>{try{fn();}catch(e){console.error(e);}});}
   function write(c,mutate){const o=coll(c);
     o.chain=o.chain.then(async()=>{busy++;try{await loadIndex();const name=fileName(c);const f=index[name];
-      let fresh={};if(f){const d=await be.readJson(f.id);fresh=(d&&d.docs)||{};}
-      mutate(fresh);const body={docs:fresh,savedAt:new Date().toISOString(),savedBy:ctx.email};
+      let fresh={},gone=[];const extra=dups[name]||[];if(f){const m=await readMerged(name);fresh=m.docs;gone=m.gone;}
+      const before=Object.keys(fresh);mutate(fresh);const body={docs:fresh,savedAt:new Date().toISOString(),savedBy:ctx.email};
+      if(extra.length||gone.length){const g=new Set(gone);before.forEach(id=>{if(!(id in fresh))g.add(id);});Object.keys(fresh).forEach(id=>g.delete(id));if(g.size)body.gone=[...g];}
       const r=f?await be.writeJson(f.id,body):await be.createJson(name,ctx.folderId,body,{mfData:'1'});
       if(r&&r.id){index[name]={...(f||{}),id:r.id,name,modifiedTime:r.modifiedTime||''};}
+      // their records are now in the main file, so move the extra copies to the bin (only works for the person who owns them)
+      if(f&&extra.length){const keep=[];for(const x of extra){try{await be.trash(x.id);}catch(_){keep.push(x);}}if(keep.length)dups[name]=keep;else delete dups[name];}
       o.docs=fresh;o.mtime=(r&&r.modifiedTime)||'';o.loaded=Promise.resolve(o);}finally{busy--;}notify(c);});
     const p=o.chain;o.chain=o.chain.catch(()=>{});return p;}
   async function poll(){if(busy||document.hidden)return;try{const before=index||{};await loadIndex();
