@@ -95,7 +95,11 @@ function addSupport(){const foot=document.querySelector('footer')||document.quer
   const pre=el('pre',{id:'sup-out',style:'white-space:pre-wrap;font-size:11px;max-height:320px;overflow:auto'});pre.hidden=true;
   const b=el('button',{type:'button',class:'ghost small',id:'sup-btn',text:'Support details'});
   b.addEventListener('click',async()=>{b.disabled=true;pre.hidden=false;pre.textContent='Checking…';try{pre.textContent=await supportDetails();}catch(e){pre.textContent=String(e&&e.message||e);}b.disabled=false;});
-  foot.append(el('div',{style:'margin-top:10px'},b,pre));}
+  const box=el('div',{style:'margin-top:10px'},b,pre);foot.append(box);
+  // a Member who sees an empty family: show the details at the top straight away, so a screenshot is enough
+  setTimeout(()=>{const hf=$('hm-family');if(X.famRole==='admin'||!hf||!/Add your first/.test(hf.textContent||''))return;
+    box.className='panel';box.style.margin='0 0 14px';const top=document.querySelector('nav')||$('app').firstElementChild;top.after(box);
+    box.prepend(el('p',{class:'small',style:'margin:0 0 6px',text:'Your family looks empty. Please send a screenshot of these details to your Admin.'}));b.click();},6000);}
 
 // ---------- admin / users screen ----------
 function inviteLink(fam){return APP_URL+'#join='+fam.id;}
