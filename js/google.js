@@ -62,6 +62,15 @@ const G={
   askedShared(){return wantFull;},
   async whoami(){if(me)return me;const r=await call('https://www.googleapis.com/oauth2/v3/userinfo');me={email:String(r.email||'').toLowerCase(),name:r.name||r.email,picture:r.picture||''};try{localStorage.setItem('mf-g-email',me.email);}catch(_){}return me;},
   signOut(){if(token&&window.google&&google.accounts)try{google.accounts.oauth2.revoke(token,()=>{});}catch(_){}token=null;me=null;try{localStorage.removeItem('mf-g-email');}catch(_){}},
+  async debug(folderId){const out=[];const tryit=async(label,fn)=>{try{out.push(label+': '+(await fn()));}catch(e){out.push(label+': failed: '+(e.message||e));}};
+    await tryit('folder',async()=>{const r=await call(API+'/files/'+encodeURIComponent(folderId)+'?fields=name,ownedByMe,owners(emailAddress),capabilities(canListChildren,canEdit,canAddChildren),permissionIds,shared&supportsAllDrives=true');return r.name+' · owner '+((r.owners||[])[0]||{}).emailAddress+' · canList '+(r.capabilities||{}).canListChildren+' · canEdit '+(r.capabilities||{}).canEdit+' · shared '+r.shared;});
+    await tryit('list A',async()=>(await list(q(folderId)+' in parents','id,name')).length+' files');
+    await tryit('list B (user)',async()=>{const r=await call(API+'/files?'+new URLSearchParams({q:q(folderId)+' in parents',fields:'files(id,name)',pageSize:'100',corpora:'user'}));return (r.files||[]).length+' files';});
+    await tryit('list C (all drives)',async()=>{const r=await call(API+'/files?'+new URLSearchParams({q:q(folderId)+' in parents',fields:'files(id,name)',pageSize:'100',corpora:'allDrives',includeItemsFromAllDrives:'true',supportsAllDrives:'true'}));return (r.files||[]).length+' files';});
+    await tryit('roles.json anywhere',async()=>{const r=await call(API+'/files?'+new URLSearchParams({q:"name='roles.json' and trashed=false",fields:'files(id,parents,owners(emailAddress))',pageSize:'20'}));return (r.files||[]).map(f=>f.id.slice(0,6)+' in '+String((f.parents||[])[0]||'').slice(0,6)).join(', ')||'none';});
+    await tryit('shared with me',async()=>{const r=await call(API+'/files?'+new URLSearchParams({q:'sharedWithMe=true',fields:'files(id,name)',pageSize:'20'}));return (r.files||[]).map(f=>f.name).join(', ')||'none';});
+    await tryit('granted',async()=>{const r=await call('https://www.googleapis.com/oauth2/v3/tokeninfo?access_token='+encodeURIComponent(token));return String(r.scope||'').replace(/https:\/\/www.googleapis.com\/auth\//g,'');});
+    return out;},
   async findByProp(key,val){return list('appProperties has { key='+q(key)+' and value='+q(val)+' } and trashed=false');},
   async children(folderId){return list(q(folderId)+' in parents and trashed=false','id,name,mimeType,modifiedTime,createdTime,size,appProperties,webViewLink');},
   async get(id){return call(API+'/files/'+encodeURIComponent(id)+'?fields=id,name,mimeType,modifiedTime,appProperties,webViewLink,capabilities(canEdit,canShare)&supportsAllDrives=true');},

@@ -90,6 +90,7 @@ async function supportDetails(){const L=[];const add=t=>L.push(t);
     kids.slice().sort((a,b)=>a.name.localeCompare(b.name)).forEach(k=>add('  '+k.name+(/folder/.test(k.mimeType||'')?' (folder)':' · '+(k.size?Math.round(k.size/1024*10)/10+' KB':'size ?'))+' · '+String(k.modifiedTime||'').slice(0,16)));
     const st=kids.filter(k=>k.name==='data-settings.json');for(const f of st){try{const d=await X.be.readJson(f.id);const m=d&&d.docs&&d.docs.family&&d.docs.family.members;add('data-settings.json '+f.id.slice(0,6)+'…: '+(m?m.length+' family members':'no family list'));}catch(e){add('data-settings.json '+f.id.slice(0,6)+'…: could not read: '+e.message);}}
   }catch(e){add('Could not list the folder: '+e.message);}
+  if(X.be.debug){try{(await X.be.debug(X.fam.id)).forEach(add);}catch(e){add('debug failed: '+e.message);}}
   (window.MF_ERRS||[]).forEach(e=>add('Error: '+e));return L.join('\n');}
 function addSupport(){const foot=document.querySelector('footer')||document.querySelector('.foot')||$('app');if(!foot||$('sup-btn'))return;
   const pre=el('pre',{id:'sup-out',style:'white-space:pre-wrap;font-size:11px;max-height:320px;overflow:auto'});pre.hidden=true;
