@@ -46,7 +46,8 @@
       <div id="gate-wait" class="grid" style="gap:10px" hidden>
         <h2>Almost there</h2>
         <p class="small muted" style="margin:0" id="gate-wait-t"></p>
-        <div class="row" style="gap:8px"><button type="button" id="wait-retry">Try again</button><button type="button" class="ghost" id="wait-out">Use another account</button></div>
+        <p class="small" id="wait-grant-t" hidden style="margin:0">The family folder belongs to your Admin's Google Drive. Google needs your permission once for MyFamily to open folders shared with you. On the next screen Google may say the app is not verified: choose <b>Advanced</b>, then <b>Go to MyFamily</b>, and tick the Drive box.</p>
+        <div class="row" style="gap:8px"><button type="button" id="wait-grant" hidden>Allow access to the shared folder</button><button type="button" id="wait-retry">Try again</button><button type="button" class="ghost" id="wait-out">Use another account</button></div>
       </div>
       <div id="gate-msg" class="small muted" role="status"></div>
       <p class="gate-note"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Your files stay in your own Drive. MyFamily never sees your password.</p>
@@ -691,12 +692,12 @@
 </div>
 </div>
 <div id="authlost" class="authlost" hidden><span>Your sign-in has expired.</span><button type="button" id="reconnect">Reconnect</button></div>
-<script src="js/ver.js?t=30"></script>
+<script src="js/ver.js?t=31"></script>
 <script src="js/lock.js?v=1"></script>
 <script src="js/cssguard.js?v=1"></script>
-<script src="js/google.js?v=3"></script>
+<script src="js/google.js?v=4"></script>
 <script src="js/store.js?v=1"></script>
 <script src="js/viewer.js?v=2"></script>
-<script src="js/shell.js?v=5"></script>
+<script src="js/shell.js?v=6"></script>
 </body>
 </html>

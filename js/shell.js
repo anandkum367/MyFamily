@@ -34,6 +34,7 @@ async function resolve(){
   for(const id of [join,saved].filter(Boolean)){if(seen.has(id))continue;try{const f=await X.be.get(id);seen.set(f.id,f);}catch(_){}}
   const fams=[];for(const f of seen.values()){try{const fam=await loadFamily(f);const u=fam.users.find(u=>u.email===X.me.email);if(u){fam.myRole=u.role;fams.push(fam);}}catch(_){}}
   X.families=fams;if(fams.length)return true;
+  const canGrant=X.be.requestShared&&!X.be.hasShared();$('wait-grant').hidden=$('wait-grant-t').hidden=!canGrant;
   if(join){showGate('wait');$('gate-wait-t').textContent='This invite link could not be opened with '+X.me.email+'. Make sure you signed in with the email address the invite was sent to. If you just got the invite, wait a minute and press Try again.';return false;}
   if(X.root){showGate('wait');$('gate-wait-t').textContent='You are signed in as '+X.me.email+', but no family has been shared with you yet. Ask the family Admin to add you, then open the invite link from their email.';return false;}
   showGate('setup');return false;
@@ -131,6 +132,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   const ms=$('go-ms');if(ms)ms.addEventListener('click',()=>signIn('microsoft'));
   $('setup-go').addEventListener('click',setupAdmin);
   $('wait-retry').addEventListener('click',async()=>{showGate('signin');gateMsg('');if(X.be&&X.me&&await resolve().catch(e=>{gateMsg(e.message,true);return false;}))start();});
+  $('wait-grant').addEventListener('click',async()=>{try{gateMsg('');await X.be.requestShared();showGate('signin');gateMsg('Looking for your family…');if(await resolve())start();}catch(e){showGate('wait');gateMsg(e.message||String(e),true);}});
   $('wait-out').addEventListener('click',()=>{X.be&&X.be.signOut();location.reload();});
   $('reconnect').addEventListener('click',async()=>{try{await X.be.reconnect();$('authlost').hidden=true;}catch(e){}});
   if(/join=/.test(location.hash))$('gate-lede').textContent='You have been invited to a family on MyFamily. Sign in with the email address the invite was sent to.';
