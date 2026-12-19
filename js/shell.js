@@ -68,7 +68,7 @@ async function start(){
   window.MF_FAM_NAME=X.fam.name;  window.MF_ROLE=myRole;window.MF_CAN_DELETE=myRole!=='member';document.body.dataset.role=myRole;
   window.MF_fileUrl=f=>X.be.fileUrl(f.id);
   window.MF_fetchFile=f=>X.be.blob(f.id);
-  const store=window.MF_createStore({be:X.be,folderId:X.fam.id,role:myRole,email:X.me.email,name:X.me.name});
+  const store=window.MF_createStore({be:X.be,folderId:X.fam.id,role:myRole,email:X.me.email,name:X.me.name,shareWith:X.fam.users.map(u=>u.email).filter(e=>e&&e!==X.me.email)});
   window.claude={use:store.use};
   if(/join=/.test(location.hash))history.replaceState(null,'',location.pathname+'#home');
   $('gate').hidden=true;$('app').hidden=false;renderBar();addSupport();
@@ -139,7 +139,18 @@ function shareCheckBtn(fam){const b=el('button',{type:'button',class:'ghost smal
       if(anyone)lines.push('Note: the folder is also open to anyone with the link ('+anyone.role+'). That is not needed; you can turn it off in Drive.');
       if(fixed.length)lines.push('Shared again with: '+fixed.join(', ')+'. Google has emailed them.');
       if(failed.length)lines.push('Could not share with: '+failed.join('; '));
-      if(!fixed.length&&!failed.length)lines.push('Everyone on the list has access.');
+      if(!fixed.length&&!failed.length)lines.push('Everyone on the list has access to the folder.');
+      // Each file should pass the folder's sharing on to the family. Check every file and share it directly with anyone it misses.
+      const want=fam.users.map(u=>u.email).filter(e=>e!==X.me.email);
+      if(want.length){let files=await X.be.children(fam.id);const sub=files.filter(f=>/folder/.test(f.mimeType||''));for(const d of sub){try{files=files.concat(await X.be.children(d.id));}catch(_){}}
+        let ok=0,rep=0,bad=0,inh=0;const errs=new Set();
+        for(let i=0;i<files.length;i++){const f=files[i];if(i%10===0)amsg(lines.join(' ')+' Checking files: '+i+' of '+files.length+'…');
+          let fp=[];try{fp=await X.be.perms(f.id);}catch(e){bad++;errs.add(e.message||String(e));continue;}
+          const fe=new Set(fp.filter(p=>p.type==='user'&&!p.deleted).map(p=>String(p.emailAddress||'').toLowerCase()));
+          const miss=want.filter(e=>!fe.has(e));if(!miss.length){ok++;continue;}
+          for(const e of miss){try{await X.be.share(f.id,e,'writer','',true);rep++;}catch(x){bad++;errs.add(x.message||String(x));}}}
+        lines.push('Files checked: '+files.length+'. Already reaching everyone: '+ok+'. Shares added: '+rep+'.'+(bad?' Problems: '+bad+' ('+[...errs].slice(0,2).join('; ')+').':''));
+        if(bad)failed.push('files');}
       amsg(lines.join(' '),!!failed.length);$('ad-msg').scrollIntoView({block:'nearest'});}
     catch(e){amsg('Could not check sharing: '+(e.message||e),true);}b.disabled=false;});return b;}
 function copyBtn(text){const b=el('button',{type:'button',class:'ghost small',text:'Copy invite link'});b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(text);b.textContent='Copied';setTimeout(()=>b.textContent='Copy invite link',2000);}catch(_){prompt&&0;amsg(text);}});return b;}

@@ -31,6 +31,7 @@ function createStore(ctx){
       const before=Object.keys(fresh);mutate(fresh);const body={docs:fresh,savedAt:new Date().toISOString(),savedBy:ctx.email};
       if(extra.length||gone.length){const g=new Set(gone);before.forEach(id=>{if(!(id in fresh))g.add(id);});Object.keys(fresh).forEach(id=>g.delete(id));if(g.size)body.gone=[...g];}
       const r=f?await be.writeJson(f.id,body):await be.createJson(name,ctx.folderId,body,{mfData:'1'});
+      if(!f&&r&&r.id)shareNew(r.id);
       if(r&&r.id){index[name]={...(f||{}),id:r.id,name,modifiedTime:r.modifiedTime||''};}
       // their records are now in the main file, so move the extra copies to the bin (only works for the person who owns them)
       if(f&&extra.length){const keep=[];for(const x of extra){try{await be.trash(x.id);}catch(_){keep.push(x);}}if(keep.length)dups[name]=keep;else delete dups[name];}
@@ -39,6 +40,8 @@ function createStore(ctx){
   async function poll(){if(busy||document.hidden)return;try{const before=index||{};await loadIndex();
     for(const c in C){const f=index[fileName(c)],old=before[fileName(c)];if(!C[c].subs.size)continue;if((f&&f.modifiedTime)!==(old&&old.modifiedTime)&&(f&&f.modifiedTime)!==C[c].mtime){C[c].loaded=null;await ensure(c);notify(c);}}}catch(e){console.warn('Refresh failed',e);}}
   function startPoll(){if(!pollTimer)pollTimer=setInterval(poll,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll();});}
+  // New files should reach the family through the folder's sharing; share them directly too, in case Drive does not pass it on.
+  function shareNew(id){(ctx.shareWith||[]).forEach(e=>{if(be.share)be.share(id,e,'writer','',true).catch(()=>{});});}
   const split=p=>{const i=p.indexOf('/');return[p.slice(0,i),p.slice(i+1)];};
   function snapColl(c){const o=coll(c);return{docs:Object.entries(o.docs).map(([id,v])=>({id,data:()=>clone(v),exists:true})),size:Object.keys(o.docs).length,empty:!Object.keys(o.docs).length};}
   function docRef(path){const[c,id]=split(path);return{id,
@@ -55,7 +58,7 @@ function createStore(ctx){
   async function filesFolderId(){if(filesFolder)return filesFolder;await loadIndex();const f=index['files'];if(f){filesFolder=f.id;return f.id;}const r=await be.mkdir('files',ctx.folderId,{mfFiles:'1'});filesFolder=r.id;return r.id;}
   const assets={
     async upload(blob,opts){const parent=await filesFolderId();const type=(opts&&opts.type)||blob.type||'application/octet-stream';const b=blob.type?blob:new Blob([blob],{type});
-      const r=await be.upload(b,blob.name||('file-'+Date.now()),parent);return{id:r.id,url:be.fileUrl(r.id),sizeBytes:+(r.size||blob.size||0),contentType:r.mimeType||type};},
+      const r=await be.upload(b,blob.name||('file-'+Date.now()),parent);if(r&&r.id)shareNew(r.id);return{id:r.id,url:be.fileUrl(r.id),sizeBytes:+(r.size||blob.size||0),contentType:r.mimeType||type};},
     async delete(id){if(ctx.role==='member')return;await be.trash(id);}};
   const downloads={async save({filename,data}){const blob=data instanceof Blob?data:new Blob([data],{type:/\.csv$/i.test(filename)?'text/csv':'text/plain'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);return{saved:true};}};
   const user={can:async n=>n==='data.write'?true:null,isOwner:()=>ctx.role==='admin',canEdit:()=>ctx.role!=='member',id:async()=>ctx.email,me:async()=>({id:ctx.email,name:ctx.name||ctx.email})};
