@@ -76,7 +76,7 @@ async function start(){
 }
 function renderBar(){const bar=$('whobar');bar.replaceChildren();
   if(X.families.length>1){const sel=el('select',{'aria-label':'Family',id:'fam-switch'});X.families.forEach(f=>sel.append(new Option(f.name,f.id,false,f.id===X.fam.id)));sel.addEventListener('change',()=>{ls.set('mf-fam',sel.value);location.reload();});bar.append(sel);}
-  else bar.append(el('span',{class:'fam-name',text:X.fam.name}));
+  else bar.append(el('span',{class:'fam-name',text:X.fam.name,title:'Family folder '+X.fam.id.slice(0,6)}));
   bar.append(el('span',{class:'role-badge',text:ROLE_L[X.famRole]||X.famRole}),el('span',{class:'who',text:X.me.email}),window.MF_LOCK?el('button',{type:'button',class:'ghost small',text:'Lock',title:'Lock MyFamily now',onclick:()=>window.MF_LOCK.lockNow()}):null,el('button',{type:'button',class:'ghost small',text:'Sign out',onclick:()=>{X.be.signOut();ls.del('mf-be');location.hash='';location.reload();}}));
   const nav=document.querySelector('a[data-view="admin"]');if(nav)nav.textContent=X.famRole==='admin'?'Admin':'Users';
   if(nav&&X.famRole==='member')nav.remove();
@@ -125,13 +125,15 @@ function renderAdmin(){const box=$('ad-body');if(!box)return;box.replaceChildren
   form.addEventListener('submit',async e=>{e.preventDefault();add.disabled=true;amsg('Adding…');try{if(roleSel.value==='admin'){await addAdmin(email.value);}else{const fam=fams.find(f=>f.id===famSel.value)||X.fam;await addUser(fam,email.value,roleSel.value,nm.value.trim());}const who=email.value.trim();renderAdmin();amsg('Added '+who+'. Google Drive has emailed them the invite. To send your own email too, press ✉ Email invite next to their name.');}catch(err){amsg(err.message,true);}add.disabled=false;});
   box.append(form);
   // families with users
+  const dupNames=fams.map(f=>f.name.toLowerCase()).filter((n,i,a)=>a.indexOf(n)!==i);
+  if(dupNames.length)box.append(el('p',{class:'msg err',text:'You have more than one family called "'+fams.find(f=>f.name.toLowerCase()===dupNames[0]).name+'". Each has its own folder and its own records, so an invite to the wrong one opens an empty family. Check the folder code under each name.'}));
   fams.forEach(fam=>{const tb=el('tbody');
     fam.users.slice().sort((a,b)=>a.email.localeCompare(b.email)).forEach(u=>{const me=u.email===X.me.email;
       const rs=el('select',{'aria-label':'Role for '+u.email});rs.append(new Option('Member','member',false,u.role==='member'),new Option('Super User','super',false,u.role==='super'));rs.disabled=me;
       rs.addEventListener('change',async()=>{try{await setRole(fam,u.email,rs.value);amsg('Role updated.');}catch(e){amsg(e.message,true);}});
       tb.append(el('tr',null,el('td',null,el('b',{text:u.name||u.email.split('@')[0]}),el('div',{class:'small muted',text:u.email})),el('td',null,rs),el('td',{class:'small muted',text:u.addedAt?new Date(u.addedAt).toLocaleDateString('en-CA',{day:'numeric',month:'short',year:'numeric'}):''}),
         el('td',null,me?null:emailBtns(fam,u)),el('td',null,me?el('span',{class:'small muted',text:'You'}):confirmBtn('Remove','Press again to remove',async()=>{await removeUser(fam,u.email);renderAdmin();amsg('Removed '+u.email+' from '+fam.name+'.');}))));});
-    box.append(el('section',{class:'panel grid',style:'gap:10px'},el('div',{class:'row',style:'justify-content:space-between;align-items:center'},el('h2',{text:fam.name}),el('div',{class:'row',style:'gap:8px'},copyBtn(inviteLink(fam)),el('a',{class:'btnlink',href:X.be.folderUrl(fam.id),target:'_blank',rel:'noopener',text:'Open folder'}))),
+    box.append(el('section',{class:'panel grid',style:'gap:10px'},el('div',{class:'row',style:'justify-content:space-between;align-items:center'},el('div',null,el('h2',{text:fam.name}),el('div',{class:'small muted',text:'Folder '+fam.id.slice(0,6)+'… · this is the code shown in the invite link'})),el('div',{class:'row',style:'gap:8px'},copyBtn(inviteLink(fam)),el('a',{class:'btnlink',href:X.be.folderUrl(fam.id),target:'_blank',rel:'noopener',text:'Open folder'}))),
       el('div',{class:'tablewrap'},el('table',null,el('thead',null,el('tr',null,el('th',{text:'Person'}),el('th',{text:'Role'}),el('th',{text:'Added'}),el('th',{text:'Invite'}),el('th'))),tb))));});
   if(!isAdmin)return;
   // new family
