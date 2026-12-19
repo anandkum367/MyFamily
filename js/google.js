@@ -83,7 +83,7 @@ const G={
       const out=await Promise.all(ents.map(e=>call(API+'/files/'+encodeURIComponent(e.id)+'?fields=id,name,mimeType,modifiedTime,createdTime,size,trashed,appProperties,webViewLink&supportsAllDrives=true').catch(()=>null)));
       const got=out.filter(x=>x&&!x.trashed);got.viaIndex=true;return got;}catch(_){return r;}},
   async readIndex(folderId){try{const f=await call(API+'/files/'+encodeURIComponent(folderId)+'?fields=appProperties&supportsAllDrives=true');const idx=f.appProperties&&f.appProperties.mfIdx;if(!idx)return null;const d=await G.readJson(idx);return{id:idx,files:(d&&d.files)||[]};}catch(_){return null;}},
-  async saveIndex(folderId,files,idxId){const body={app:'MyFamily',files:files.map(f=>({id:f.id,name:f.name,mimeType:f.mimeType||''})),savedAt:new Date().toISOString()};
+  async saveIndex(folderId,files,idxId){if(!files.length)return idxId;const body={app:'MyFamily',files:files.map(f=>({id:f.id,name:f.name,mimeType:f.mimeType||''})),savedAt:new Date().toISOString()};
     if(idxId){try{await G.writeJson(idxId,body);return idxId;}catch(_){}}
     const c=await G.createJson('mf-index.json',folderId,body,{mfIndex:'1'});
     await call(API+'/files/'+encodeURIComponent(folderId)+'?supportsAllDrives=true',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({appProperties:{mfIdx:c.id}})});return c.id;},

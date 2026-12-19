@@ -15,14 +15,14 @@ function createStore(ctx){
   // keep the folder's index file (see google.js children) up to date, so members whose listing comes back empty can still open every file
   let idxChecked=false,idxId=null;
   async function syncIndex(force){if(!be.saveIndex||!index)return;try{
-      const files=Object.values(index).filter(f=>f&&f.id&&f.name!=='mf-index.json');
+      const files=Object.values(index).filter(f=>f&&f.id&&f.name!=='mf-index.json');if(!files.length)return;
       if(!idxChecked){idxChecked=true;const cur=await be.readIndex(ctx.folderId);idxId=cur&&cur.id;
         const have=new Set(((cur&&cur.files)||[]).map(f=>f.id));if(!force&&cur&&files.every(f=>have.has(f.id)))return;}
       idxId=await be.saveIndex(ctx.folderId,files,idxId);}catch(e){console.warn('Index not saved',e);}}
   async function loadIndex(){const kids=await be.children(ctx.folderId);index={};dups={};const by={};
     kids.forEach(f=>{(by[f.name]=by[f.name]||[]).push(f);});
     for(const n in by){const l=by[n].sort((a,b)=>(+b.size||0)-(+a.size||0)||String(a.createdTime||a.modifiedTime||'').localeCompare(String(b.createdTime||b.modifiedTime||'')));index[n]=l[0];if(l.length>1)dups[n]=l.slice(1);}
-    if(!kids.viaIndex&&!idxChecked)syncIndex(false);
+    if(kids.length&&!kids.viaIndex&&!idxChecked)syncIndex(false);
     return index;}
   // returns {docs, gone}: gone lists ids deleted from the main file, so an extra copy cannot bring them back
   async function readMerged(name){const f=index[name];if(!f)return{docs:{},gone:[]};const d=await be.readJson(f.id);const gone=(d&&d.gone)||[];let out={};
